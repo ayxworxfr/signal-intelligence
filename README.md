@@ -104,6 +104,8 @@ DEEPSEEK_API_KEY=你的_key
 .venv/bin/sie import csv path/to/jobs.csv --source jd_csv
 ```
 
+> 不要把 `tests/fixtures/` 里的测试数据导入生产库。测试/演示数据请使用下面的 `SIE_DATASET=test` 独立数据库。
+
 ### 4. 启动常驻 worker（推荐）
 
 worker 会自动执行：到期来源采集、定时处理/打包、分析队列消费、日报/周报、备份和健康检查。
@@ -252,6 +254,31 @@ data/reports/report_weekly-YYYYMMDD.md
 
 修改来源配置不会丢失已有启用状态和运行时间字段。
 
+### 测试数据与真实数据隔离
+
+SIE 通过 `SIE_DATASET` 将测试数据和真实数据完全分库，避免示例数据进入生产报告和模型分析：
+
+| 模式 | `SIE_DATASET` | 默认数据库 | 默认备份 | 测试域名 |
+|---|---|---|---|---|
+| 生产（默认） | `production` | `data/sie.db` | `backup/` | 拒绝导入 |
+| 测试/演示 | `test` | `data/test/sie.db` | `backup/test/` | 允许导入 |
+
+- 生产模式会拒绝保留测试域名（RFC 2606）：`*.example`、`example.com`、`example.net`、`example.org`、`*.test`、`*.invalid`、`*.localhost`、`localhost`、`127.0.0.1`。
+- 测试模式使用独立数据库和报告目录（`data/test/reports/`），不会影响生产库。
+- 测试模式不允许复用生产数据库路径或备份路径，配置冲突会直接报错。
+
+使用测试库导入夹具：
+
+```bash
+# 使用 tests/fixtures 时请显式切换到 test 数据集
+SIE_DATASET=test .venv/bin/sie db migrate
+SIE_DATASET=test .venv/bin/sie source add --file config/sources.yaml
+SIE_DATASET=test .venv/bin/sie import csv tests/fixtures/pipeline_300/jd.csv --source jd_csv
+SIE_DATASET=test .venv/bin/sie report daily
+```
+
+生产环境下导入 CSV 时，如果文件里包含测试域名，该行会被拒绝并记入错误统计（`test_data_blocked`），不会入库。
+
 ---
 
 ## 六、常用命令速查
@@ -287,8 +314,9 @@ data/reports/report_weekly-YYYYMMDD.md
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `SIE_DB_PATH` | `data/sie.db` | SQLite 数据库路径 |
-| `SIE_BACKUP_DIR` | `backup` | 备份目录 |
+| `SIE_DATASET` | `production` | 数据集模式：`production` 真实数据，`test` 独立测试库 |
+| `SIE_DB_PATH` | `data/sie.db`（test 模式为 `data/test/sie.db`） | SQLite 数据库路径 |
+| `SIE_BACKUP_DIR` | `backup`（test 模式为 `backup/test`） | 备份目录 |
 | `SIE_RULES_DIR` | `rules` | 规则目录 |
 | `SIE_CONFIG_DIR` | `config` | 来源配置目录 |
 | `SIE_PROMPTS_DIR` | `prompts` | Prompt 目录 |
@@ -322,7 +350,7 @@ migrations/    数据库迁移 001–004
 src/sie/       核心代码
 tests/         单元测试、集成测试、验收测试
 docs/          方案设计与实施计划
-data/          默认数据库、worker 日志和生成的报告（不提交密钥）
+data/          默认数据库、worker 日志和生成的报告；data/test/ 为隔离的测试数据库
 deploy/        systemd 服务示例
 docker/        容器入口脚本
 ```
@@ -410,6 +438,12 @@ CI（`.github/workflows/ci.yml`）在 push / PR / tag 时运行源码编译、py
 **为什么 build 后很多包变成 backlog？**
 
 单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，优先保留 `priority_key` 最高的任务，其余标记为 `backlog`。可以调大环境变量，或等待下一轮。
+
+**我不想让测试数据影响真实报告怎么办？**
+
+- 默认使用 `SIE_DATASET=production`，测试域名（如 `jobs.example`）会被拒绝导入。
+- 需要用 fixtures 做演示或测试时，使用 `SIE_DATASET=test`，它会自动使用 `data/test/sie.db` 和 `data/test/reports/`。
+- 如果历史数据库已经混入测试数据，请用测试库重新导入验证流程，或从干净备份恢复生产库。
 
 **为什么日志里看不到正文？**
 

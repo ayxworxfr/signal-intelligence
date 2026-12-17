@@ -38,6 +38,7 @@ TABLES = [
 def _settings(tmp_path: Path):
     return load_settings(
         env={
+            "SIE_DATASET": "test",
             "SIE_DB_PATH": str(tmp_path / "sie.db"),
             "SIE_BACKUP_DIR": str(tmp_path / "backup"),
             "SIE_CONFIG_DIR": str(ROOT / "config"),

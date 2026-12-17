@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..clock import Clock
+from ..dataset import is_reserved_test_url, test_data_blocked_message
 from ..errors import BusinessError
 from ..logging import get_logger, sanitize_error
 from ..repositories import signals as signals_repo
@@ -27,6 +28,7 @@ class CsvImportStats:
     inserted: int = 0
     duplicate: int = 0
     error_count: int = 0
+    test_data_blocked: int = 0
     errors: list[str] = field(default_factory=list)
     dry_run: bool = False
 
@@ -128,6 +130,7 @@ def import_csv(
 
     stats = CsvImportStats(source_key=source_key, run_id=None if dry_run else run_id, dry_run=dry_run)
     stats.fetched = len(rows)
+    allow_test_data = bool(getattr(settings, "allow_test_data", False))
     records: list[tuple[int, dict[str, Any], str]] = []
     for line_no, row in rows:
         normalized, error = _normalize_row(row)
@@ -135,6 +138,10 @@ def import_csv(
             stats.errors.append(f"line {line_no}: {error}")
             continue
         assert normalized is not None
+        if not allow_test_data and is_reserved_test_url(normalized["url"]):
+            stats.test_data_blocked += 1
+            stats.errors.append(f"line {line_no}: {test_data_blocked_message()}")
+            continue
         payload_json = canonical_payload_json(normalized["payload"])
         records.append(
             (
@@ -208,6 +215,7 @@ def import_csv(
         fetched=stats.fetched,
         inserted=stats.inserted,
         duplicate=stats.duplicate,
+        test_data_blocked=stats.test_data_blocked,
         error_count=stats.error_count,
     )
     return stats

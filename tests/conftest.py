@@ -26,6 +26,7 @@ def settings(tmp_path: Path):
     db_path = tmp_path / "sie.db"
     return load_settings(
         env={
+            "SIE_DATASET": "test",
             "SIE_DB_PATH": str(db_path),
             "SIE_BACKUP_DIR": str(tmp_path / "backup"),
             "SIE_CONFIG_DIR": str(REPO_ROOT / "config"),

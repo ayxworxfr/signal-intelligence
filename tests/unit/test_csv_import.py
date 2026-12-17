@@ -37,3 +37,52 @@ def test_csv_import_valid_invalid_duplicate(conn, clock, settings, tmp_path: Pat
     errors = stats.errors
     assert errors and "line 3" in errors[0]
     assert len(sources_repo.list_source_runs(conn)) == 1
+
+
+def test_csv_import_blocks_reserved_test_urls_in_production(conn, clock, settings, tmp_path: Path):
+    from dataclasses import replace
+
+    production = replace(settings, dataset="production")
+    make_source(conn, clock, key="jd_csv", kind="csv")
+    path = tmp_path / "mixed.csv"
+    path.write_text(
+        "external_id,title,body,source_url\n"
+        "jd1,Fixture,We need a tool for fixture case 1.,https://jobs.example/jd/1\n"
+        "jd2,Real buyer,We need an analyst to build a reporting dashboard.,https://jobs.acme.cn/2\n",
+        encoding="utf-8",
+    )
+    stats = import_csv(conn, clock=clock, source_key="jd_csv", path=path, settings=production)
+    assert stats.fetched == 2
+    assert stats.inserted == 1
+    assert stats.test_data_blocked == 1
+    assert stats.error_count == 1
+    assert stats.status == "partial"
+    assert "test-data" in stats.errors[0]
+    rows = sources_repo.list_raw_signals(conn)
+    assert len(rows) == 1
+    assert rows[0]["url"] == "https://jobs.acme.cn/2"
+
+    only_test = tmp_path / "fixture.csv"
+    only_test.write_text(
+        "external_id,title,body,source_url\n"
+        "jd3,Fixture,We need a tool for fixture case 3.,https://jobs.example/jd/3\n",
+        encoding="utf-8",
+    )
+    blocked = import_csv(conn, clock=clock, source_key="jd_csv", path=only_test, settings=production)
+    assert blocked.inserted == 0
+    assert blocked.test_data_blocked == 1
+    assert blocked.status == "failed"
+
+
+def test_csv_import_allows_reserved_test_urls_in_test_dataset(conn, clock, settings, tmp_path: Path):
+    make_source(conn, clock, key="jd_csv", kind="csv")
+    path = tmp_path / "fixture.csv"
+    path.write_text(
+        "external_id,title,body,source_url\n"
+        "jd1,Fixture,We need a tool for fixture case 1.,https://jobs.example/jd/1\n",
+        encoding="utf-8",
+    )
+    stats = import_csv(conn, clock=clock, source_key="jd_csv", path=path, settings=settings)
+    assert stats.inserted == 1
+    assert stats.test_data_blocked == 0
+    assert stats.status == "ok"

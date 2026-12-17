@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .dataset import DATASET_PRODUCTION, DATASET_TEST, normalize_dataset
 from .errors import ConfigError
 
 
@@ -80,6 +81,13 @@ def _path_env(env: dict[str, str], name: str, default: Path, base: Path) -> Path
     return path
 
 
+def _same_path(left: Path, right: Path) -> bool:
+    try:
+        return left.expanduser().resolve(strict=False) == right.expanduser().resolve(strict=False)
+    except OSError:
+        return left == right
+
+
 def _tz_env(env: dict[str, str], name: str, default: str) -> str:
     raw = _env(env, name, default)
     assert raw is not None
@@ -101,6 +109,7 @@ class Settings:
     prompts_dir: Path
     display_tz: str = "Asia/Shanghai"
     operator: str = "owner"
+    dataset: str = DATASET_PRODUCTION
 
     deepseek_api_key: str | None = field(default=None, repr=False)
     model_name: str = "deepseek-chat"
@@ -133,6 +142,10 @@ class Settings:
     def display_zone(self) -> ZoneInfo:
         return ZoneInfo(self.display_tz)
 
+    @property
+    def allow_test_data(self) -> bool:
+        return self.dataset == DATASET_TEST
+
     def require_model_key(self) -> str:
         if not self.deepseek_api_key:
             raise ConfigError("DEEPSEEK_API_KEY is required for model calls")
@@ -142,6 +155,8 @@ class Settings:
         return {
             "db_path": str(self.db_path),
             "backup_dir": str(self.backup_dir),
+            "dataset": self.dataset,
+            "allow_test_data": self.allow_test_data,
             "display_tz": self.display_tz,
             "model_name": self.model_name,
             "prompt_version": self.prompt_version,
@@ -180,8 +195,28 @@ def load_settings(
         merged.update(env)
 
     cwd = base_root
-    db_path = _path_env(merged, "SIE_DB_PATH", base_root / "data" / "sie.db", cwd)
-    backup_dir = _path_env(merged, "SIE_BACKUP_DIR", base_root / "backup", cwd)
+    dataset = normalize_dataset(_env(merged, "SIE_DATASET", DATASET_PRODUCTION))
+    production_db = base_root / "data" / "sie.db"
+    production_backup = base_root / "backup"
+    if dataset == DATASET_TEST:
+        default_db = base_root / "data" / "test" / "sie.db"
+        default_backup = base_root / "backup" / "test"
+    else:
+        default_db = production_db
+        default_backup = production_backup
+    db_path = _path_env(merged, "SIE_DB_PATH", default_db, cwd)
+    backup_dir = _path_env(merged, "SIE_BACKUP_DIR", default_backup, cwd)
+    if dataset == DATASET_TEST:
+        if _env(merged, "SIE_DB_PATH") and _same_path(db_path, production_db):
+            raise ConfigError(
+                "SIE_DATASET=test must not use the production database path; "
+                "unset SIE_DB_PATH or set a separate test path"
+            )
+        if _env(merged, "SIE_BACKUP_DIR") and _same_path(backup_dir, production_backup):
+            raise ConfigError(
+                "SIE_DATASET=test must not use the production backup path; "
+                "unset SIE_BACKUP_DIR or set a separate test path"
+            )
     rules_dir = _path_env(merged, "SIE_RULES_DIR", base_root / "rules", cwd)
     config_dir = _path_env(merged, "SIE_CONFIG_DIR", base_root / "config", cwd)
     prompts_dir = _path_env(merged, "SIE_PROMPTS_DIR", base_root / "prompts", cwd)
@@ -200,6 +235,7 @@ def load_settings(
         prompts_dir=prompts_dir,
         display_tz=display_tz,
         operator=_env(merged, "SIE_OPERATOR", "owner") or "owner",
+        dataset=dataset,
         deepseek_api_key=_env(merged, "DEEPSEEK_API_KEY"),
         model_name=model_name,
         model_base_url=model_base_url,

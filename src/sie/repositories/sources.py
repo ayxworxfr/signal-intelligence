@@ -145,7 +145,7 @@ def due_sources(conn: sqlite3.Connection, now: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
         SELECT * FROM sources
-        WHERE enabled = 1 AND (next_run_at IS NULL OR next_run_at <= ?)
+        WHERE enabled = 1 AND kind != 'csv' AND (next_run_at IS NULL OR next_run_at <= ?)
         ORDER BY COALESCE(next_run_at, ''), id
         """,
         (now,),

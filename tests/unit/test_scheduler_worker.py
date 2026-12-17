@@ -264,3 +264,20 @@ def test_worker_stop_event(conn, clock, settings):
     )
     assert stats.cycles == 0
     assert stats.stopped
+
+
+def test_due_sources_skips_manual_csv_sources(conn, clock):
+    from sie.repositories import sources as sources_repo
+
+    csv_source = make_source(
+        conn,
+        clock,
+        key="jd_csv",
+        kind="csv",
+        schedule={"kind": "daily", "at": "02:20", "tz": "Asia/Shanghai"},
+    )
+    sources_repo.update_source_runtime(conn, csv_source["id"], next_run_at=clock.now_iso(), update_time=clock.now_iso())
+    hn = make_source(conn, clock, key="hn")
+    sources_repo.update_source_runtime(conn, hn["id"], next_run_at=clock.now_iso(), update_time=clock.now_iso())
+    due = sources_repo.due_sources(conn, clock.now_iso())
+    assert [row["source_key"] for row in due] == ["hn"]

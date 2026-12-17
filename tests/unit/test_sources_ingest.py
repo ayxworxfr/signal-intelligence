@@ -408,3 +408,44 @@ def test_default_hn_queries_keep_phrase_quotes():
         '"is there a service that"',
         '"can anyone recommend"',
     ]
+
+
+def test_collect_source_blocks_reserved_test_urls_in_production(conn, clock, settings):
+    from dataclasses import replace
+
+    from sie.sources.base import RawCandidate
+
+    class FakeAdapter:
+        def __init__(self, candidates):
+            self.candidates = candidates
+
+        def fetch(self, ctx):
+            from sie.sources.base import FetchResult
+
+            return FetchResult(candidates=list(self.candidates))
+
+    production = replace(settings, dataset="production")
+    source = make_source(conn, clock, key="hn")
+    adapter = FakeAdapter(
+        [
+            RawCandidate(external_id="1", url="https://jobs.example/jd/1", payload={"id": 1}),
+            RawCandidate(external_id="2", url="https://news.ycombinator.com/item?id=2", payload={"id": 2}),
+        ]
+    )
+    stats = collect_source(conn, source=source, adapter=adapter, clock=clock, settings=production, limit=10)
+    assert stats.test_data_blocked == 1
+    assert stats.inserted == 1
+    assert stats.status == "partial"
+    assert stats.error_excerpt and "test-data" in stats.error_excerpt
+    rows = sources_repo.list_raw_signals(conn)
+    assert len(rows) == 1
+    assert rows[0]["url"] == "https://news.ycombinator.com/item?id=2"
+
+    test_source = make_source(conn, clock, key="stackexchange")
+    test_adapter = FakeAdapter(
+        [RawCandidate(external_id="3", url="https://jobs.example/jd/3", payload={"id": 3})]
+    )
+    test_stats = collect_source(conn, source=test_source, adapter=test_adapter, clock=clock, settings=settings, limit=10)
+    assert test_stats.test_data_blocked == 0
+    assert test_stats.inserted == 1
+    assert test_stats.status == "ok"

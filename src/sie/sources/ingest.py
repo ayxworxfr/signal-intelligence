@@ -10,6 +10,7 @@ from datetime import timedelta
 from typing import Any
 
 from ..clock import Clock, to_iso
+from ..dataset import is_reserved_test_url, test_data_blocked_message
 from ..errors import AdapterError, AdapterUnavailable, BusinessError
 from ..logging import get_logger, sanitize_error
 from ..repositories import sources as sources_repo
@@ -28,6 +29,7 @@ class CollectStats:
     duplicate: int = 0
     request_count: int = 0
     error_count: int = 0
+    test_data_blocked: int = 0
     error_excerpt: str | None = None
     cursor: dict[str, Any] | None = None
     dry_run: bool = False
@@ -164,9 +166,14 @@ def collect_source(
     fetched_at = clock.now_iso()
     inserted = 0
     duplicate = 0
+    test_data_blocked = 0
     candidates = result.candidates[:limit]
+    allow_test_data = bool(getattr(settings, "allow_test_data", False))
     if failure is None:
         for candidate in candidates:
+            if not allow_test_data and is_reserved_test_url(candidate.url):
+                test_data_blocked += 1
+                continue
             record = _candidate_record(int(source["id"]), candidate, fetched_at)
             if sources_repo.insert_raw_signal(conn, record):
                 inserted += 1
@@ -179,8 +186,15 @@ def collect_source(
         error_count = max(result.error_count, 1)
     elif result.partial_reason:
         status = "partial"
-        error_excerpt = result.error_excerpt or result.partial_reason
-        error_count = max(result.error_count, 0)
+        parts = [result.error_excerpt or result.partial_reason]
+        if test_data_blocked:
+            parts.append(f"{test_data_blocked} blocked: {test_data_blocked_message()}")
+        error_excerpt = "; ".join(parts)
+        error_count = max(result.error_count, test_data_blocked)
+    elif test_data_blocked:
+        status = "partial" if inserted > 0 or duplicate > 0 else "failed"
+        error_excerpt = f"{test_data_blocked} blocked: {test_data_blocked_message()}"
+        error_count = max(result.error_count, test_data_blocked)
     else:
         status = "ok"
         error_excerpt = result.error_excerpt
@@ -222,6 +236,7 @@ def collect_source(
         inserted=inserted,
         duplicate=duplicate,
         error_count=error_count,
+        test_data_blocked=test_data_blocked,
     )
     return CollectStats(
         source_key=source_key,
@@ -232,6 +247,7 @@ def collect_source(
         duplicate=duplicate,
         request_count=budget.used,
         error_count=error_count,
+        test_data_blocked=test_data_blocked,
         error_excerpt=error_excerpt,
         cursor=result.cursor,
     )

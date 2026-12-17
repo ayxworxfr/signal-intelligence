@@ -11,14 +11,25 @@ from datetime import datetime, timezone
 
 
 def test_load_settings_defaults(tmp_path, monkeypatch):
-    for key in ("SIE_DB_PATH", "DEEPSEEK_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "GITHUB_TOKEN"):
+    for key in (
+        "SIE_DATASET",
+        "SIE_DB_PATH",
+        "SIE_BACKUP_DIR",
+        "DEEPSEEK_API_KEY",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
+        "GITHUB_TOKEN",
+    ):
         monkeypatch.delenv(key, raising=False)
     settings = load_settings(env={}, env_file=tmp_path / "missing.env", root=tmp_path)
+    assert settings.dataset == "production"
+    assert settings.allow_test_data is False
     assert settings.display_tz == "Asia/Shanghai"
     assert settings.model_name == "deepseek-chat"
     assert settings.max_output_tokens == 3000
     assert settings.max_jobs_per_build == 120
     assert settings.db_path == tmp_path / "data" / "sie.db"
+    assert settings.backup_dir == tmp_path / "backup"
     assert settings.deepseek_api_key is None
     assert "sk-" not in repr(settings).lower()
 
@@ -68,3 +79,62 @@ def test_clock_utc_cst_conversion():
     assert clock.today_cst() == "2026-12-17"
     assert clock.now_cst().hour == 2
     assert to_iso(parse_iso("2026-12-16T18:20:00Z")) == "2026-12-16T18:20:00Z"
+
+
+def test_test_dataset_uses_isolated_defaults(tmp_path, monkeypatch):
+    for key in ("SIE_DB_PATH", "SIE_BACKUP_DIR"):
+        monkeypatch.delenv(key, raising=False)
+    settings = load_settings(
+        env={"SIE_DATASET": "test"},
+        env_file=tmp_path / "missing.env",
+        root=tmp_path,
+    )
+    assert settings.dataset == "test"
+    assert settings.allow_test_data is True
+    assert settings.db_path == tmp_path / "data" / "test" / "sie.db"
+    assert settings.backup_dir == tmp_path / "backup" / "test"
+    public = settings.as_public_dict()
+    assert public["dataset"] == "test"
+    assert public["allow_test_data"] is True
+
+
+def test_test_dataset_rejects_production_paths(tmp_path):
+    with pytest.raises(ConfigError, match="production database path"):
+        load_settings(
+            env={"SIE_DATASET": "test", "SIE_DB_PATH": str(tmp_path / "data" / "sie.db")},
+            env_file=tmp_path / "missing.env",
+            root=tmp_path,
+        )
+    with pytest.raises(ConfigError, match="production backup path"):
+        load_settings(
+            env={"SIE_DATASET": "test", "SIE_BACKUP_DIR": str(tmp_path / "backup")},
+            env_file=tmp_path / "missing.env",
+            root=tmp_path,
+        )
+
+
+def test_invalid_dataset_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="SIE_DATASET"):
+        load_settings(
+            env={"SIE_DATASET": "demo"},
+            env_file=tmp_path / "missing.env",
+            root=tmp_path,
+        )
+
+
+def test_reserved_test_urls():
+    from sie.dataset import is_reserved_test_url
+
+    assert is_reserved_test_url("https://jobs.example/jd/255")
+    assert is_reserved_test_url("https://spam.example.com/offer/1")
+    assert is_reserved_test_url("http://example.com/x")
+    assert is_reserved_test_url("https://foo.test/x")
+    assert is_reserved_test_url("https://example.test/terms")
+    assert is_reserved_test_url("http://localhost:8000/x")
+    assert is_reserved_test_url("http://127.0.0.1/x")
+    assert is_reserved_test_url("jobs.example/jd/1")
+    assert not is_reserved_test_url("https://news.ycombinator.com/item?id=1")
+    assert not is_reserved_test_url("https://myexample.com/x")
+    assert not is_reserved_test_url("https://jobs/1")
+    assert not is_reserved_test_url(None)
+    assert not is_reserved_test_url("")
