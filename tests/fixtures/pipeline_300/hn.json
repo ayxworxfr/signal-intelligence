@@ -1,0 +1,680 @@
+{
+  "hits": [
+    {
+      "objectID": "hn-0",
+      "title": "Fixture signal 0",
+      "comment_text": "<p>案例 0：我们公司有 1000 元采购预算，需要购买设备。</p>",
+      "author": "author-0",
+      "created_at": "2026-12-15T08:00:00Z",
+      "created_at_i": 1797321600,
+      "url": "https://news.ycombinator.com/item?id=0"
+    },
+    {
+      "objectID": "hn-4",
+      "title": "Fixture signal 4",
+      "comment_text": "Buy now! Limited time offer click here to buy our amazing product.",
+      "author": "author-4",
+      "created_at": "2026-12-15T09:08:00Z",
+      "created_at_i": 1797325680,
+      "url": "https://news.ycombinator.com/item?id=4"
+    },
+    {
+      "objectID": "hn-8",
+      "title": "Fixture signal 8",
+      "comment_text": "<p>A community garden posted photos of tomatoes and shared a recipe for soup at plot 8.</p>",
+      "author": "author-8",
+      "created_at": "2026-12-15T10:16:00Z",
+      "created_at_i": 1797329760,
+      "url": "https://news.ycombinator.com/item?id=8"
+    },
+    {
+      "objectID": "hn-12",
+      "title": "Fixture signal 12",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号1-1。</p>",
+      "author": "author-12",
+      "created_at": "2026-12-15T11:24:00Z",
+      "created_at_i": 1797333840,
+      "url": "https://news.ycombinator.com/item?id=12"
+    },
+    {
+      "objectID": "hn-16",
+      "title": "Fixture signal 16",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号1-2。</p>",
+      "author": "author-16",
+      "created_at": "2026-12-15T12:32:00Z",
+      "created_at_i": 1797337920,
+      "url": "https://news.ycombinator.com/item?id=16"
+    },
+    {
+      "objectID": "hn-20",
+      "title": "Fixture signal 20",
+      "comment_text": "<p>案例 20：我们公司需要开发一套自动报表系统。</p>",
+      "author": "author-20",
+      "created_at": "2026-12-15T13:40:00Z",
+      "created_at_i": 1797342000,
+      "url": "https://news.ycombinator.com/item?id=20"
+    },
+    {
+      "objectID": "hn-24",
+      "title": "Fixture signal 24",
+      "comment_text": "短",
+      "author": "author-24",
+      "created_at": "2026-12-15T14:48:00Z",
+      "created_at_i": 1797346080,
+      "url": "https://news.ycombinator.com/item?id=24"
+    },
+    {
+      "objectID": "hn-28",
+      "title": "Fixture signal 28",
+      "comment_text": "<p>A music meetup shared playlist links and beginner guitar tips for session 28.</p>",
+      "author": "author-28",
+      "created_at": "2026-12-15T15:56:00Z",
+      "created_at_i": 1797350160,
+      "url": "https://news.ycombinator.com/item?id=28"
+    },
+    {
+      "objectID": "hn-32",
+      "title": "Fixture signal 32",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号3-1。</p>",
+      "author": "author-32",
+      "created_at": "2026-12-15T17:04:00Z",
+      "created_at_i": 1797354240,
+      "url": "https://news.ycombinator.com/item?id=32"
+    },
+    {
+      "objectID": "hn-36",
+      "title": "Fixture signal 36",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号3-2。</p>",
+      "author": "author-36",
+      "created_at": "2026-12-15T18:12:00Z",
+      "created_at_i": 1797358320,
+      "url": "https://news.ycombinator.com/item?id=36"
+    },
+    {
+      "objectID": "hn-40",
+      "title": "Fixture signal 40",
+      "comment_text": "<p>We would pay for a tool because this manual process is a real problem in case 40.</p>",
+      "author": "author-40",
+      "created_at": "2026-12-15T19:20:00Z",
+      "created_at_i": 1797362400,
+      "url": "https://news.ycombinator.com/item?id=40"
+    },
+    {
+      "objectID": "hn-44",
+      "title": "Fixture signal 44",
+      "comment_text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "author": "author-44",
+      "created_at": "2026-12-15T20:28:00Z",
+      "created_at_i": 1797366480,
+      "url": "https://news.ycombinator.com/item?id=44"
+    },
+    {
+      "objectID": "hn-48",
+      "title": "Fixture signal 48",
+      "comment_text": "<p>The museum newsletter described a new pottery exhibit and weekend family workshops for event 48.</p>",
+      "author": "author-48",
+      "created_at": "2026-12-15T21:36:00Z",
+      "created_at_i": 1797370560,
+      "url": "https://news.ycombinator.com/item?id=48"
+    },
+    {
+      "objectID": "hn-52",
+      "title": "Fixture signal 52",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号5-1。</p>",
+      "author": "author-52",
+      "created_at": "2026-12-15T22:44:00Z",
+      "created_at_i": 1797374640,
+      "url": "https://news.ycombinator.com/item?id=52"
+    },
+    {
+      "objectID": "hn-56",
+      "title": "Fixture signal 56",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号5-2。</p>",
+      "author": "author-56",
+      "created_at": "2026-12-15T23:52:00Z",
+      "created_at_i": 1797378720,
+      "url": "https://news.ycombinator.com/item?id=56"
+    },
+    {
+      "objectID": "hn-60",
+      "title": "Fixture signal 60",
+      "comment_text": "<p>案例 60：谁能承接这个数据整理项目？</p>",
+      "author": "author-60",
+      "created_at": "2026-12-16T01:00:00Z",
+      "created_at_i": 1797382800,
+      "url": "https://news.ycombinator.com/item?id=60"
+    },
+    {
+      "objectID": "hn-64",
+      "title": "Fixture signal 64",
+      "comment_text": "Buy now! Limited time offer click here to buy our amazing product.",
+      "author": "author-64",
+      "created_at": "2026-12-16T02:08:00Z",
+      "created_at_i": 1797386880,
+      "url": "https://news.ycombinator.com/item?id=64"
+    },
+    {
+      "objectID": "hn-68",
+      "title": "Fixture signal 68",
+      "comment_text": "<p>A photography club discussed camera lenses, sunset locations, and a weekend walk for group 68.</p>",
+      "author": "author-68",
+      "created_at": "2026-12-16T03:16:00Z",
+      "created_at_i": 1797390960,
+      "url": "https://news.ycombinator.com/item?id=68"
+    },
+    {
+      "objectID": "hn-72",
+      "title": "Fixture signal 72",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号7-1。</p>",
+      "author": "author-72",
+      "created_at": "2026-12-16T04:24:00Z",
+      "created_at_i": 1797395040,
+      "url": "https://news.ycombinator.com/item?id=72"
+    },
+    {
+      "objectID": "hn-76",
+      "title": "Fixture signal 76",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号7-2。</p>",
+      "author": "author-76",
+      "created_at": "2026-12-16T05:32:00Z",
+      "created_at_i": 1797399120,
+      "url": "https://news.ycombinator.com/item?id=76"
+    },
+    {
+      "objectID": "hn-80",
+      "title": "Fixture signal 80",
+      "comment_text": "<p>案例 80：现公开征集供应商，欢迎投标报价。</p>",
+      "author": "author-80",
+      "created_at": "2026-12-16T06:40:00Z",
+      "created_at_i": 1797403200,
+      "url": "https://news.ycombinator.com/item?id=80"
+    },
+    {
+      "objectID": "hn-84",
+      "title": "Fixture signal 84",
+      "comment_text": "短",
+      "author": "author-84",
+      "created_at": "2026-12-16T07:48:00Z",
+      "created_at_i": 1797407280,
+      "url": "https://news.ycombinator.com/item?id=84"
+    },
+    {
+      "objectID": "hn-88",
+      "title": "Fixture signal 88",
+      "comment_text": "<p>A cooking class published a schedule for bread baking and knife skills for kitchen 88.</p>",
+      "author": "author-88",
+      "created_at": "2026-12-16T08:56:00Z",
+      "created_at_i": 1797411360,
+      "url": "https://news.ycombinator.com/item?id=88"
+    },
+    {
+      "objectID": "hn-92",
+      "title": "Fixture signal 92",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号9-1。</p>",
+      "author": "author-92",
+      "created_at": "2026-12-16T10:04:00Z",
+      "created_at_i": 1797415440,
+      "url": "https://news.ycombinator.com/item?id=92"
+    },
+    {
+      "objectID": "hn-96",
+      "title": "Fixture signal 96",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号9-2。</p>",
+      "author": "author-96",
+      "created_at": "2026-12-16T11:12:00Z",
+      "created_at_i": 1797419520,
+      "url": "https://news.ycombinator.com/item?id=96"
+    },
+    {
+      "objectID": "hn-100",
+      "title": "Fixture signal 100",
+      "comment_text": "<p>We have a $11000 budget for procurement of equipment and services under case 100.</p>",
+      "author": "author-100",
+      "created_at": "2026-12-16T12:20:00Z",
+      "created_at_i": 1797423600,
+      "url": "https://news.ycombinator.com/item?id=100"
+    },
+    {
+      "objectID": "hn-104",
+      "title": "Fixture signal 104",
+      "comment_text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "author": "author-104",
+      "created_at": "2026-12-16T13:28:00Z",
+      "created_at_i": 1797427680,
+      "url": "https://news.ycombinator.com/item?id=104"
+    },
+    {
+      "objectID": "hn-108",
+      "title": "Fixture signal 108",
+      "comment_text": "<p>A community garden posted photos of tomatoes and shared a recipe for soup at plot 108.</p>",
+      "author": "author-108",
+      "created_at": "2026-12-16T14:36:00Z",
+      "created_at_i": 1797431760,
+      "url": "https://news.ycombinator.com/item?id=108"
+    },
+    {
+      "objectID": "hn-112",
+      "title": "Fixture signal 112",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号11-1。</p>",
+      "author": "author-112",
+      "created_at": "2026-12-16T15:44:00Z",
+      "created_at_i": 1797435840,
+      "url": "https://news.ycombinator.com/item?id=112"
+    },
+    {
+      "objectID": "hn-116",
+      "title": "Fixture signal 116",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号11-2。</p>",
+      "author": "author-116",
+      "created_at": "2026-12-16T16:52:00Z",
+      "created_at_i": 1797439920,
+      "url": "https://news.ycombinator.com/item?id=116"
+    },
+    {
+      "objectID": "hn-120",
+      "title": "Fixture signal 120",
+      "comment_text": "<p>案例 120：我们公司需要开发一套自动报表系统。</p>",
+      "author": "author-120",
+      "created_at": "2026-12-16T18:00:00Z",
+      "created_at_i": 1797444000,
+      "url": "https://news.ycombinator.com/item?id=120"
+    },
+    {
+      "objectID": "hn-124",
+      "title": "Fixture signal 124",
+      "comment_text": "Buy now! Limited time offer click here to buy our amazing product.",
+      "author": "author-124",
+      "created_at": "2026-12-16T19:08:00Z",
+      "created_at_i": 1797448080,
+      "url": "https://news.ycombinator.com/item?id=124"
+    },
+    {
+      "objectID": "hn-128",
+      "title": "Fixture signal 128",
+      "comment_text": "<p>A music meetup shared playlist links and beginner guitar tips for session 128.</p>",
+      "author": "author-128",
+      "created_at": "2026-12-16T20:16:00Z",
+      "created_at_i": 1797452160,
+      "url": "https://news.ycombinator.com/item?id=128"
+    },
+    {
+      "objectID": "hn-132",
+      "title": "Fixture signal 132",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号13-1。</p>",
+      "author": "author-132",
+      "created_at": "2026-12-16T21:24:00Z",
+      "created_at_i": 1797456240,
+      "url": "https://news.ycombinator.com/item?id=132"
+    },
+    {
+      "objectID": "hn-136",
+      "title": "Fixture signal 136",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号13-2。</p>",
+      "author": "author-136",
+      "created_at": "2026-12-16T22:32:00Z",
+      "created_at_i": 1797460320,
+      "url": "https://news.ycombinator.com/item?id=136"
+    },
+    {
+      "objectID": "hn-140",
+      "title": "Fixture signal 140",
+      "comment_text": "<p>案例 140：我们愿意付费，因为手工对账太耗时。</p>",
+      "author": "author-140",
+      "created_at": "2026-12-16T23:40:00Z",
+      "created_at_i": 1797464400,
+      "url": "https://news.ycombinator.com/item?id=140"
+    },
+    {
+      "objectID": "hn-144",
+      "title": "Fixture signal 144",
+      "comment_text": "短",
+      "author": "author-144",
+      "created_at": "2026-12-17T00:48:00Z",
+      "created_at_i": 1797468480,
+      "url": "https://news.ycombinator.com/item?id=144"
+    },
+    {
+      "objectID": "hn-148",
+      "title": "Fixture signal 148",
+      "comment_text": "<p>The museum newsletter described a new pottery exhibit and weekend family workshops for event 148.</p>",
+      "author": "author-148",
+      "created_at": "2026-12-17T01:56:00Z",
+      "created_at_i": 1797472560,
+      "url": "https://news.ycombinator.com/item?id=148"
+    },
+    {
+      "objectID": "hn-152",
+      "title": "Fixture signal 152",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号15-1。</p>",
+      "author": "author-152",
+      "created_at": "2026-12-17T03:04:00Z",
+      "created_at_i": 1797476640,
+      "url": "https://news.ycombinator.com/item?id=152"
+    },
+    {
+      "objectID": "hn-156",
+      "title": "Fixture signal 156",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号15-2。</p>",
+      "author": "author-156",
+      "created_at": "2026-12-17T04:12:00Z",
+      "created_at_i": 1797480720,
+      "url": "https://news.ycombinator.com/item?id=156"
+    },
+    {
+      "objectID": "hn-160",
+      "title": "Fixture signal 160",
+      "comment_text": "<p>Who can build a custom reporting dashboard for our team for case 160?</p>",
+      "author": "author-160",
+      "created_at": "2026-12-17T05:20:00Z",
+      "created_at_i": 1797484800,
+      "url": "https://news.ycombinator.com/item?id=160"
+    },
+    {
+      "objectID": "hn-164",
+      "title": "Fixture signal 164",
+      "comment_text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "author": "author-164",
+      "created_at": "2026-12-17T06:28:00Z",
+      "created_at_i": 1797488880,
+      "url": "https://news.ycombinator.com/item?id=164"
+    },
+    {
+      "objectID": "hn-168",
+      "title": "Fixture signal 168",
+      "comment_text": "<p>A photography club discussed camera lenses, sunset locations, and a weekend walk for group 168.</p>",
+      "author": "author-168",
+      "created_at": "2026-12-17T07:36:00Z",
+      "created_at_i": 1797492960,
+      "url": "https://news.ycombinator.com/item?id=168"
+    },
+    {
+      "objectID": "hn-172",
+      "title": "Fixture signal 172",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号17-1。</p>",
+      "author": "author-172",
+      "created_at": "2026-12-17T08:44:00Z",
+      "created_at_i": 1797497040,
+      "url": "https://news.ycombinator.com/item?id=172"
+    },
+    {
+      "objectID": "hn-176",
+      "title": "Fixture signal 176",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号17-2。</p>",
+      "author": "author-176",
+      "created_at": "2026-12-17T09:52:00Z",
+      "created_at_i": 1797501120,
+      "url": "https://news.ycombinator.com/item?id=176"
+    },
+    {
+      "objectID": "hn-180",
+      "title": "Fixture signal 180",
+      "comment_text": "<p>案例 180：现公开征集供应商，欢迎投标报价。</p>",
+      "author": "author-180",
+      "created_at": "2026-12-17T11:00:00Z",
+      "created_at_i": 1797505200,
+      "url": "https://news.ycombinator.com/item?id=180"
+    },
+    {
+      "objectID": "hn-184",
+      "title": "Fixture signal 184",
+      "comment_text": "Buy now! Limited time offer click here to buy our amazing product.",
+      "author": "author-184",
+      "created_at": "2026-12-17T12:08:00Z",
+      "created_at_i": 1797509280,
+      "url": "https://news.ycombinator.com/item?id=184"
+    },
+    {
+      "objectID": "hn-188",
+      "title": "Fixture signal 188",
+      "comment_text": "<p>A cooking class published a schedule for bread baking and knife skills for kitchen 188.</p>",
+      "author": "author-188",
+      "created_at": "2026-12-17T13:16:00Z",
+      "created_at_i": 1797513360,
+      "url": "https://news.ycombinator.com/item?id=188"
+    },
+    {
+      "objectID": "hn-192",
+      "title": "Fixture signal 192",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号19-1。</p>",
+      "author": "author-192",
+      "created_at": "2026-12-17T14:24:00Z",
+      "created_at_i": 1797517440,
+      "url": "https://news.ycombinator.com/item?id=192"
+    },
+    {
+      "objectID": "hn-196",
+      "title": "Fixture signal 196",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号19-2。</p>",
+      "author": "author-196",
+      "created_at": "2026-12-17T15:32:00Z",
+      "created_at_i": 1797521520,
+      "url": "https://news.ycombinator.com/item?id=196"
+    },
+    {
+      "objectID": "hn-200",
+      "title": "Fixture signal 200",
+      "comment_text": "<p>案例 200：我们公司有 21000 元采购预算，需要购买设备。</p>",
+      "author": "author-200",
+      "created_at": "2026-12-17T16:40:00Z",
+      "created_at_i": 1797525600,
+      "url": "https://news.ycombinator.com/item?id=200"
+    },
+    {
+      "objectID": "hn-204",
+      "title": "Fixture signal 204",
+      "comment_text": "短",
+      "author": "author-204",
+      "created_at": "2026-12-17T17:48:00Z",
+      "created_at_i": 1797529680,
+      "url": "https://news.ycombinator.com/item?id=204"
+    },
+    {
+      "objectID": "hn-208",
+      "title": "Fixture signal 208",
+      "comment_text": "<p>A community garden posted photos of tomatoes and shared a recipe for soup at plot 208.</p>",
+      "author": "author-208",
+      "created_at": "2026-12-17T18:56:00Z",
+      "created_at_i": 1797533760,
+      "url": "https://news.ycombinator.com/item?id=208"
+    },
+    {
+      "objectID": "hn-212",
+      "title": "Fixture signal 212",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号21-1。</p>",
+      "author": "author-212",
+      "created_at": "2026-12-17T20:04:00Z",
+      "created_at_i": 1797537840,
+      "url": "https://news.ycombinator.com/item?id=212"
+    },
+    {
+      "objectID": "hn-216",
+      "title": "Fixture signal 216",
+      "comment_text": "<p>小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号21-2。</p>",
+      "author": "author-216",
+      "created_at": "2026-12-17T21:12:00Z",
+      "created_at_i": 1797541920,
+      "url": "https://news.ycombinator.com/item?id=216"
+    },
+    {
+      "objectID": "hn-220",
+      "title": "Fixture signal 220",
+      "comment_text": "<p>Our company needs to build an automated invoice integration for case 220.</p>",
+      "author": "author-220",
+      "created_at": "2026-12-17T22:20:00Z",
+      "created_at_i": 1797546000,
+      "url": "https://news.ycombinator.com/item?id=220"
+    },
+    {
+      "objectID": "hn-224",
+      "title": "Fixture signal 224",
+      "comment_text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "author": "author-224",
+      "created_at": "2026-12-17T23:28:00Z",
+      "created_at_i": 1797550080,
+      "url": "https://news.ycombinator.com/item?id=224"
+    },
+    {
+      "objectID": "hn-228",
+      "title": "Fixture signal 228",
+      "comment_text": "<p>A music meetup shared playlist links and beginner guitar tips for session 228.</p>",
+      "author": "author-228",
+      "created_at": "2026-12-18T00:36:00Z",
+      "created_at_i": 1797554160,
+      "url": "https://news.ycombinator.com/item?id=228"
+    },
+    {
+      "objectID": "hn-232",
+      "title": "Fixture signal 232",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号23-1。</p>",
+      "author": "author-232",
+      "created_at": "2026-12-18T01:44:00Z",
+      "created_at_i": 1797558240,
+      "url": "https://news.ycombinator.com/item?id=232"
+    },
+    {
+      "objectID": "hn-236",
+      "title": "Fixture signal 236",
+      "comment_text": "<p>小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号23-2。</p>",
+      "author": "author-236",
+      "created_at": "2026-12-18T02:52:00Z",
+      "created_at_i": 1797562320,
+      "url": "https://news.ycombinator.com/item?id=236"
+    },
+    {
+      "objectID": "hn-240",
+      "title": "Fixture signal 240",
+      "comment_text": "<p>案例 240：我们愿意付费，因为手工对账太耗时。</p>",
+      "author": "author-240",
+      "created_at": "2026-12-18T04:00:00Z",
+      "created_at_i": 1797566400,
+      "url": "https://news.ycombinator.com/item?id=240"
+    },
+    {
+      "objectID": "hn-244",
+      "title": "Fixture signal 244",
+      "comment_text": "Buy now! Limited time offer click here to buy our amazing product.",
+      "author": "author-244",
+      "created_at": "2026-12-18T05:08:00Z",
+      "created_at_i": 1797570480,
+      "url": "https://news.ycombinator.com/item?id=244"
+    },
+    {
+      "objectID": "hn-248",
+      "title": "Fixture signal 248",
+      "comment_text": "<p>The museum newsletter described a new pottery exhibit and weekend family workshops for event 248.</p>",
+      "author": "author-248",
+      "created_at": "2026-12-18T06:16:00Z",
+      "created_at_i": 1797574560,
+      "url": "https://news.ycombinator.com/item?id=248"
+    },
+    {
+      "objectID": "hn-252",
+      "title": "Fixture signal 252",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号25-1。</p>",
+      "author": "author-252",
+      "created_at": "2026-12-18T07:24:00Z",
+      "created_at_i": 1797578640,
+      "url": "https://news.ycombinator.com/item?id=252"
+    },
+    {
+      "objectID": "hn-256",
+      "title": "Fixture signal 256",
+      "comment_text": "<p>小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号25-2。</p>",
+      "author": "author-256",
+      "created_at": "2026-12-18T08:32:00Z",
+      "created_at_i": 1797582720,
+      "url": "https://news.ycombinator.com/item?id=256"
+    },
+    {
+      "objectID": "hn-260",
+      "title": "Fixture signal 260",
+      "comment_text": "<p>案例 260：谁能承接这个数据整理项目？</p>",
+      "author": "author-260",
+      "created_at": "2026-12-18T09:40:00Z",
+      "created_at_i": 1797586800,
+      "url": "https://news.ycombinator.com/item?id=260"
+    },
+    {
+      "objectID": "hn-264",
+      "title": "Fixture signal 264",
+      "comment_text": "短",
+      "author": "author-264",
+      "created_at": "2026-12-18T10:48:00Z",
+      "created_at_i": 1797590880,
+      "url": "https://news.ycombinator.com/item?id=264"
+    },
+    {
+      "objectID": "hn-268",
+      "title": "Fixture signal 268",
+      "comment_text": "<p>A photography club discussed camera lenses, sunset locations, and a weekend walk for group 268.</p>",
+      "author": "author-268",
+      "created_at": "2026-12-18T11:56:00Z",
+      "created_at_i": 1797594960,
+      "url": "https://news.ycombinator.com/item?id=268"
+    },
+    {
+      "objectID": "hn-272",
+      "title": "Fixture signal 272",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号27-1。</p>",
+      "author": "author-272",
+      "created_at": "2026-12-18T13:04:00Z",
+      "created_at_i": 1797599040,
+      "url": "https://news.ycombinator.com/item?id=272"
+    },
+    {
+      "objectID": "hn-276",
+      "title": "Fixture signal 276",
+      "comment_text": "<p>小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号27-2。</p>",
+      "author": "author-276",
+      "created_at": "2026-12-18T14:12:00Z",
+      "created_at_i": 1797603120,
+      "url": "https://news.ycombinator.com/item?id=276"
+    },
+    {
+      "objectID": "hn-280",
+      "title": "Fixture signal 280",
+      "comment_text": "<p>We are seeking suppliers for an annual contract and request proposals for case 280.</p>",
+      "author": "author-280",
+      "created_at": "2026-12-18T15:20:00Z",
+      "created_at_i": 1797607200,
+      "url": "https://news.ycombinator.com/item?id=280"
+    },
+    {
+      "objectID": "hn-284",
+      "title": "Fixture signal 284",
+      "comment_text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "author": "author-284",
+      "created_at": "2026-12-18T16:28:00Z",
+      "created_at_i": 1797611280,
+      "url": "https://news.ycombinator.com/item?id=284"
+    },
+    {
+      "objectID": "hn-288",
+      "title": "Fixture signal 288",
+      "comment_text": "<p>A cooking class published a schedule for bread baking and knife skills for kitchen 288.</p>",
+      "author": "author-288",
+      "created_at": "2026-12-18T17:36:00Z",
+      "created_at_i": 1797615360,
+      "url": "https://news.ycombinator.com/item?id=288"
+    },
+    {
+      "objectID": "hn-292",
+      "title": "Fixture signal 292",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号29-1。</p>",
+      "author": "author-292",
+      "created_at": "2026-12-18T18:44:00Z",
+      "created_at_i": 1797619440,
+      "url": "https://news.ycombinator.com/item?id=292"
+    },
+    {
+      "objectID": "hn-296",
+      "title": "Fixture signal 296",
+      "comment_text": "<p>小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号29-2。</p>",
+      "author": "author-296",
+      "created_at": "2026-12-18T19:52:00Z",
+      "created_at_i": 1797623520,
+      "url": "https://news.ycombinator.com/item?id=296"
+    }
+  ],
+  "nbPages": 1
+}

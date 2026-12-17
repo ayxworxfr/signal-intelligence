@@ -1,0 +1,73 @@
+version: cls-v1
+rules:
+  - id: software_en
+    lang: en
+    pattern: '(?i)\b(software|saas|api|app|developer|code|programming|bug|database|script|tool|platform|plugin)\b'
+    categories: [software_and_technology]
+  - id: software_zh
+    lang: zh
+    pattern: '(软件|系统|接口|开发|程序员|代码|程序|数据库|脚本|工具|平台|插件)'
+    categories: [software_and_technology]
+
+  - id: procurement_en
+    lang: en
+    pattern: '(?i)\b(procurement|tender|rfp|rfq|vendor|supplier|purchase order|bid|contract)\b'
+    categories: [procurement_and_supply]
+  - id: procurement_zh
+    lang: zh
+    pattern: '(采购|招标|询价|投标|供应商|中标|合同|询盘)'
+    categories: [procurement_and_supply]
+
+  - id: outsourcing_en
+    lang: en
+    pattern: '(?i)\b(outsourc\w*|freelancer|agency|contractor|service provider|consultant|hire)\b'
+    categories: [services_and_outsourcing]
+  - id: outsourcing_zh
+    lang: zh
+    pattern: '(外包|承接|服务商|自由职业|顾问|代运营|外包团队)'
+    categories: [services_and_outsourcing]
+
+  - id: consumer_en
+    lang: en
+    pattern: '(?i)\b(app store|iphone|android|subscription app|consumer|review|mobile app|shopping)\b'
+    categories: [consumer_apps]
+  - id: consumer_zh
+    lang: zh
+    pattern: '(应用商店|手机应用|小程序|消费者|点评|购物|用了这个app)'
+    categories: [consumer_apps]
+
+  - id: jobs_en
+    lang: en
+    pattern: '(?i)\b(job description|hiring|recruit|position|jd|salary|responsibilities|qualifications)\b'
+    categories: [hiring_and_jobs]
+  - id: jobs_zh
+    lang: zh
+    pattern: '(招聘|岗位|职位|薪资|任职要求|职责|jd)'
+    categories: [hiring_and_jobs]
+
+  - id: commerce_en
+    lang: en
+    pattern: '(?i)\b(ecommerce|e-commerce|logistics|shipping|inventory|warehouse|retail|store)\b'
+    categories: [ecommerce_and_logistics]
+  - id: commerce_zh
+    lang: zh
+    pattern: '(电商|物流|发货|库存|仓库|零售|门店|跨境)'
+    categories: [ecommerce_and_logistics]
+
+  - id: finance_en
+    lang: en
+    pattern: '(?i)\b(invoice|billing|accounting|payment|payroll|tax|finance|bookkeeping)\b'
+    categories: [finance_and_billing]
+  - id: finance_zh
+    lang: zh
+    pattern: '(发票|账单|会计|记账|付款|报税|财务|对账)'
+    categories: [finance_and_billing]
+
+  - id: marketing_en
+    lang: en
+    pattern: '(?i)\b(marketing|seo|ads|advertis\w*|content|newsletter|leads?|growth)\b'
+    categories: [marketing_and_growth]
+  - id: marketing_zh
+    lang: zh
+    pattern: '(营销|推广|广告|搜索引擎|获客|线索|增长|内容运营)'
+    categories: [marketing_and_growth]

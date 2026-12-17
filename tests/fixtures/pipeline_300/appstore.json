@@ -1,0 +1,2036 @@
+{
+  "feed": {
+    "entry": [
+      {
+        "im:name": {
+          "label": "Fixture App"
+        }
+      },
+      {
+        "id": {
+          "label": "app-2"
+        },
+        "title": {
+          "label": "Fixture signal 2"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 0-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-2"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T08:34:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/2"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-6"
+        },
+        "title": {
+          "label": "Fixture signal 6"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 0-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-6"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T09:42:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/6"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-10"
+        },
+        "title": {
+          "label": "Fixture signal 10"
+        },
+        "content": {
+          "label": "Who can build a custom reporting dashboard for our team for case 10?"
+        },
+        "author": {
+          "name": {
+            "label": "author-10"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T10:50:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/10"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-14"
+        },
+        "title": {
+          "label": "Fixture signal 14"
+        },
+        "content": {
+          "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        "author": {
+          "name": {
+            "label": "author-14"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T11:58:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/14"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-18"
+        },
+        "title": {
+          "label": "Fixture signal 18"
+        },
+        "content": {
+          "label": "A photography club discussed camera lenses, sunset locations, and a weekend walk for group 18."
+        },
+        "author": {
+          "name": {
+            "label": "author-18"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T13:06:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/18"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-22"
+        },
+        "title": {
+          "label": "Fixture signal 22"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 2-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-22"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T14:14:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/22"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-26"
+        },
+        "title": {
+          "label": "Fixture signal 26"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 2-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-26"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T15:22:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/26"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-30"
+        },
+        "title": {
+          "label": "Fixture signal 30"
+        },
+        "content": {
+          "label": "案例 30：现公开征集供应商，欢迎投标报价。"
+        },
+        "author": {
+          "name": {
+            "label": "author-30"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T16:30:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/30"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-34"
+        },
+        "title": {
+          "label": "Fixture signal 34"
+        },
+        "content": {
+          "label": "Buy now! Limited time offer click here to buy our amazing product."
+        },
+        "author": {
+          "name": {
+            "label": "author-34"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T17:38:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/34"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-38"
+        },
+        "title": {
+          "label": "Fixture signal 38"
+        },
+        "content": {
+          "label": "A cooking class published a schedule for bread baking and knife skills for kitchen 38."
+        },
+        "author": {
+          "name": {
+            "label": "author-38"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T18:46:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/38"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-42"
+        },
+        "title": {
+          "label": "Fixture signal 42"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 4-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-42"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T19:54:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/42"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-46"
+        },
+        "title": {
+          "label": "Fixture signal 46"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 4-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-46"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T21:02:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/46"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-50"
+        },
+        "title": {
+          "label": "Fixture signal 50"
+        },
+        "content": {
+          "label": "案例 50：我们公司有 6000 元采购预算，需要购买设备。"
+        },
+        "author": {
+          "name": {
+            "label": "author-50"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T22:10:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/50"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-54"
+        },
+        "title": {
+          "label": "Fixture signal 54"
+        },
+        "content": {
+          "label": "短"
+        },
+        "author": {
+          "name": {
+            "label": "author-54"
+          }
+        },
+        "updated": {
+          "label": "2026-12-15T23:18:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/54"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-58"
+        },
+        "title": {
+          "label": "Fixture signal 58"
+        },
+        "content": {
+          "label": "A community garden posted photos of tomatoes and shared a recipe for soup at plot 58."
+        },
+        "author": {
+          "name": {
+            "label": "author-58"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T00:26:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/58"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-62"
+        },
+        "title": {
+          "label": "Fixture signal 62"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 6-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-62"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T01:34:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/62"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-66"
+        },
+        "title": {
+          "label": "Fixture signal 66"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 6-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-66"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T02:42:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/66"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-70"
+        },
+        "title": {
+          "label": "Fixture signal 70"
+        },
+        "content": {
+          "label": "Our company needs to build an automated invoice integration for case 70."
+        },
+        "author": {
+          "name": {
+            "label": "author-70"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T03:50:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/70"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-74"
+        },
+        "title": {
+          "label": "Fixture signal 74"
+        },
+        "content": {
+          "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        "author": {
+          "name": {
+            "label": "author-74"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T04:58:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/74"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-78"
+        },
+        "title": {
+          "label": "Fixture signal 78"
+        },
+        "content": {
+          "label": "A music meetup shared playlist links and beginner guitar tips for session 78."
+        },
+        "author": {
+          "name": {
+            "label": "author-78"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T06:06:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/78"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-82"
+        },
+        "title": {
+          "label": "Fixture signal 82"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 8-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-82"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T07:14:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/82"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-86"
+        },
+        "title": {
+          "label": "Fixture signal 86"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 8-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-86"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T08:22:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/86"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-90"
+        },
+        "title": {
+          "label": "Fixture signal 90"
+        },
+        "content": {
+          "label": "案例 90：我们愿意付费，因为手工对账太耗时。"
+        },
+        "author": {
+          "name": {
+            "label": "author-90"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T09:30:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/90"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-94"
+        },
+        "title": {
+          "label": "Fixture signal 94"
+        },
+        "content": {
+          "label": "Buy now! Limited time offer click here to buy our amazing product."
+        },
+        "author": {
+          "name": {
+            "label": "author-94"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T10:38:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/94"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-98"
+        },
+        "title": {
+          "label": "Fixture signal 98"
+        },
+        "content": {
+          "label": "The museum newsletter described a new pottery exhibit and weekend family workshops for event 98."
+        },
+        "author": {
+          "name": {
+            "label": "author-98"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T11:46:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/98"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-102"
+        },
+        "title": {
+          "label": "Fixture signal 102"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 10-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-102"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T12:54:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/102"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-106"
+        },
+        "title": {
+          "label": "Fixture signal 106"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 10-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-106"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T14:02:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/106"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-110"
+        },
+        "title": {
+          "label": "Fixture signal 110"
+        },
+        "content": {
+          "label": "案例 110：谁能承接这个数据整理项目？"
+        },
+        "author": {
+          "name": {
+            "label": "author-110"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T15:10:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/110"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-114"
+        },
+        "title": {
+          "label": "Fixture signal 114"
+        },
+        "content": {
+          "label": "短"
+        },
+        "author": {
+          "name": {
+            "label": "author-114"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T16:18:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/114"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-118"
+        },
+        "title": {
+          "label": "Fixture signal 118"
+        },
+        "content": {
+          "label": "A photography club discussed camera lenses, sunset locations, and a weekend walk for group 118."
+        },
+        "author": {
+          "name": {
+            "label": "author-118"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T17:26:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/118"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-122"
+        },
+        "title": {
+          "label": "Fixture signal 122"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 12-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-122"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T18:34:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/122"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-126"
+        },
+        "title": {
+          "label": "Fixture signal 126"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 12-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-126"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T19:42:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/126"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-130"
+        },
+        "title": {
+          "label": "Fixture signal 130"
+        },
+        "content": {
+          "label": "We are seeking suppliers for an annual contract and request proposals for case 130."
+        },
+        "author": {
+          "name": {
+            "label": "author-130"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T20:50:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/130"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-134"
+        },
+        "title": {
+          "label": "Fixture signal 134"
+        },
+        "content": {
+          "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        "author": {
+          "name": {
+            "label": "author-134"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T21:58:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/134"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-138"
+        },
+        "title": {
+          "label": "Fixture signal 138"
+        },
+        "content": {
+          "label": "A cooking class published a schedule for bread baking and knife skills for kitchen 138."
+        },
+        "author": {
+          "name": {
+            "label": "author-138"
+          }
+        },
+        "updated": {
+          "label": "2026-12-16T23:06:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/138"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-142"
+        },
+        "title": {
+          "label": "Fixture signal 142"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 14-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-142"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T00:14:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/142"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-146"
+        },
+        "title": {
+          "label": "Fixture signal 146"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 14-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-146"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T01:22:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/146"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-150"
+        },
+        "title": {
+          "label": "Fixture signal 150"
+        },
+        "content": {
+          "label": "案例 150：我们公司有 16000 元采购预算，需要购买设备。"
+        },
+        "author": {
+          "name": {
+            "label": "author-150"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T02:30:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/150"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-154"
+        },
+        "title": {
+          "label": "Fixture signal 154"
+        },
+        "content": {
+          "label": "Buy now! Limited time offer click here to buy our amazing product."
+        },
+        "author": {
+          "name": {
+            "label": "author-154"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T03:38:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/154"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-158"
+        },
+        "title": {
+          "label": "Fixture signal 158"
+        },
+        "content": {
+          "label": "A community garden posted photos of tomatoes and shared a recipe for soup at plot 158."
+        },
+        "author": {
+          "name": {
+            "label": "author-158"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T04:46:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/158"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-162"
+        },
+        "title": {
+          "label": "Fixture signal 162"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 16-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-162"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T05:54:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/162"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-166"
+        },
+        "title": {
+          "label": "Fixture signal 166"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 16-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-166"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T07:02:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/166"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-170"
+        },
+        "title": {
+          "label": "Fixture signal 170"
+        },
+        "content": {
+          "label": "案例 170：我们公司需要开发一套自动报表系统。"
+        },
+        "author": {
+          "name": {
+            "label": "author-170"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T08:10:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/170"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-174"
+        },
+        "title": {
+          "label": "Fixture signal 174"
+        },
+        "content": {
+          "label": "短"
+        },
+        "author": {
+          "name": {
+            "label": "author-174"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T09:18:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/174"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-178"
+        },
+        "title": {
+          "label": "Fixture signal 178"
+        },
+        "content": {
+          "label": "A music meetup shared playlist links and beginner guitar tips for session 178."
+        },
+        "author": {
+          "name": {
+            "label": "author-178"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T10:26:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/178"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-182"
+        },
+        "title": {
+          "label": "Fixture signal 182"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 18-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-182"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T11:34:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/182"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-186"
+        },
+        "title": {
+          "label": "Fixture signal 186"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 18-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-186"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T12:42:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/186"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-190"
+        },
+        "title": {
+          "label": "Fixture signal 190"
+        },
+        "content": {
+          "label": "We would pay for a tool because this manual process is a real problem in case 190."
+        },
+        "author": {
+          "name": {
+            "label": "author-190"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T13:50:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/190"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-194"
+        },
+        "title": {
+          "label": "Fixture signal 194"
+        },
+        "content": {
+          "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        "author": {
+          "name": {
+            "label": "author-194"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T14:58:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/194"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-198"
+        },
+        "title": {
+          "label": "Fixture signal 198"
+        },
+        "content": {
+          "label": "The museum newsletter described a new pottery exhibit and weekend family workshops for event 198."
+        },
+        "author": {
+          "name": {
+            "label": "author-198"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T16:06:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/198"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-202"
+        },
+        "title": {
+          "label": "Fixture signal 202"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 20-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-202"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T17:14:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/202"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-206"
+        },
+        "title": {
+          "label": "Fixture signal 206"
+        },
+        "content": {
+          "label": "Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 20-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-206"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T18:22:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/206"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-210"
+        },
+        "title": {
+          "label": "Fixture signal 210"
+        },
+        "content": {
+          "label": "案例 210：谁能承接这个数据整理项目？"
+        },
+        "author": {
+          "name": {
+            "label": "author-210"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T19:30:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/210"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-214"
+        },
+        "title": {
+          "label": "Fixture signal 214"
+        },
+        "content": {
+          "label": "Buy now! Limited time offer click here to buy our amazing product."
+        },
+        "author": {
+          "name": {
+            "label": "author-214"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T20:38:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/214"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-218"
+        },
+        "title": {
+          "label": "Fixture signal 218"
+        },
+        "content": {
+          "label": "A photography club discussed camera lenses, sunset locations, and a weekend walk for group 218."
+        },
+        "author": {
+          "name": {
+            "label": "author-218"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T21:46:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/218"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-222"
+        },
+        "title": {
+          "label": "Fixture signal 222"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 22-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-222"
+          }
+        },
+        "updated": {
+          "label": "2026-12-17T22:54:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/222"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-226"
+        },
+        "title": {
+          "label": "Fixture signal 226"
+        },
+        "content": {
+          "label": "Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 22-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-226"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T00:02:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/226"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-230"
+        },
+        "title": {
+          "label": "Fixture signal 230"
+        },
+        "content": {
+          "label": "案例 230：现公开征集供应商，欢迎投标报价。"
+        },
+        "author": {
+          "name": {
+            "label": "author-230"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T01:10:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/230"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-234"
+        },
+        "title": {
+          "label": "Fixture signal 234"
+        },
+        "content": {
+          "label": "短"
+        },
+        "author": {
+          "name": {
+            "label": "author-234"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T02:18:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/234"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-238"
+        },
+        "title": {
+          "label": "Fixture signal 238"
+        },
+        "content": {
+          "label": "A cooking class published a schedule for bread baking and knife skills for kitchen 238."
+        },
+        "author": {
+          "name": {
+            "label": "author-238"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T03:26:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/238"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-242"
+        },
+        "title": {
+          "label": "Fixture signal 242"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 24-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-242"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T04:34:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/242"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-246"
+        },
+        "title": {
+          "label": "Fixture signal 246"
+        },
+        "content": {
+          "label": "Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 24-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-246"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T05:42:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/246"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-250"
+        },
+        "title": {
+          "label": "Fixture signal 250"
+        },
+        "content": {
+          "label": "We have a $26000 budget for procurement of equipment and services under case 250."
+        },
+        "author": {
+          "name": {
+            "label": "author-250"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T06:50:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/250"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-254"
+        },
+        "title": {
+          "label": "Fixture signal 254"
+        },
+        "content": {
+          "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        "author": {
+          "name": {
+            "label": "author-254"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T07:58:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/254"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-258"
+        },
+        "title": {
+          "label": "Fixture signal 258"
+        },
+        "content": {
+          "label": "A community garden posted photos of tomatoes and shared a recipe for soup at plot 258."
+        },
+        "author": {
+          "name": {
+            "label": "author-258"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T09:06:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/258"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-262"
+        },
+        "title": {
+          "label": "Fixture signal 262"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 26-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-262"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T10:14:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/262"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-266"
+        },
+        "title": {
+          "label": "Fixture signal 266"
+        },
+        "content": {
+          "label": "Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 26-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-266"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T11:22:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/266"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-270"
+        },
+        "title": {
+          "label": "Fixture signal 270"
+        },
+        "content": {
+          "label": "案例 270：我们公司需要开发一套自动报表系统。"
+        },
+        "author": {
+          "name": {
+            "label": "author-270"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T12:30:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/270"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-274"
+        },
+        "title": {
+          "label": "Fixture signal 274"
+        },
+        "content": {
+          "label": "Buy now! Limited time offer click here to buy our amazing product."
+        },
+        "author": {
+          "name": {
+            "label": "author-274"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T13:38:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/274"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-278"
+        },
+        "title": {
+          "label": "Fixture signal 278"
+        },
+        "content": {
+          "label": "A music meetup shared playlist links and beginner guitar tips for session 278."
+        },
+        "author": {
+          "name": {
+            "label": "author-278"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T14:46:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/278"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      },
+      {
+        "id": {
+          "label": "app-282"
+        },
+        "title": {
+          "label": "Fixture signal 282"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 28-1."
+        },
+        "author": {
+          "name": {
+            "label": "author-282"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T15:54:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/282"
+          }
+        },
+        "im:rating": {
+          "label": "3"
+        }
+      },
+      {
+        "id": {
+          "label": "app-286"
+        },
+        "title": {
+          "label": "Fixture signal 286"
+        },
+        "content": {
+          "label": "Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 28-2."
+        },
+        "author": {
+          "name": {
+            "label": "author-286"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T17:02:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/286"
+          }
+        },
+        "im:rating": {
+          "label": "2"
+        }
+      },
+      {
+        "id": {
+          "label": "app-290"
+        },
+        "title": {
+          "label": "Fixture signal 290"
+        },
+        "content": {
+          "label": "案例 290：我们愿意付费，因为手工对账太耗时。"
+        },
+        "author": {
+          "name": {
+            "label": "author-290"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T18:10:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/290"
+          }
+        },
+        "im:rating": {
+          "label": "1"
+        }
+      },
+      {
+        "id": {
+          "label": "app-294"
+        },
+        "title": {
+          "label": "Fixture signal 294"
+        },
+        "content": {
+          "label": "短"
+        },
+        "author": {
+          "name": {
+            "label": "author-294"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T19:18:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/294"
+          }
+        },
+        "im:rating": {
+          "label": "5"
+        }
+      },
+      {
+        "id": {
+          "label": "app-298"
+        },
+        "title": {
+          "label": "Fixture signal 298"
+        },
+        "content": {
+          "label": "The museum newsletter described a new pottery exhibit and weekend family workshops for event 298."
+        },
+        "author": {
+          "name": {
+            "label": "author-298"
+          }
+        },
+        "updated": {
+          "label": "2026-12-18T20:26:00Z"
+        },
+        "link": {
+          "attributes": {
+            "href": "https://apps.example/review/298"
+          }
+        },
+        "im:rating": {
+          "label": "4"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+version: filters-v1
+min_body_length: 10
+rules:
+  - id: pure_url
+    pattern: '^\s*(?:https?://\S+\s*)+$'
+    reason: pure_url
+  - id: pure_noise
+    pattern: '^\s*[^\w一-鿿]+$'
+    reason: pure_noise
+  - id: promo_spam_en
+    pattern: '(?i)\b(buy now|limited time offer|click here to buy|dm me on telegram|crypto giveaway|free followers|act now)\b'
+    reason: promo_spam
+  - id: promo_spam_zh
+    pattern: '(加微信|扫码领取|限时优惠|点击购买|免费领取|刷单|推广返利)'
+    reason: promo_spam

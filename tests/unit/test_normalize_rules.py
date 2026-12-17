@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import json
+
+from conftest import insert_hn_raw, make_source
+from sie.normalize import NORMALIZATION_VERSION, content_hash, detect_language, normalize_text, strip_html
+from sie.process import run_process
+from sie.repositories import rules as rules_repo
+from sie.repositories import signals as signals_repo
+from sie.rules.classify import classify_signal
+from sie.rules.egrade import derive_egrade
+from sie.rules.filter import filter_signal
+from sie.rules.service import load_all_rules
+from sie.rules.tags import TAG_NAMES, evaluate_tags
+from sie.clock import FixedClock
+
+
+def test_normalize_text_and_html():
+    assert strip_html("<p>Hello &amp; <b>world</b></p>") == "Hello & world"
+    assert normalize_text("  a\r\nb  ") == "a\nb"
+    assert content_hash("a") == content_hash("a")
+    assert detect_language("这是一个中文句子") == "zh"
+    assert detect_language("This is an English sentence") == "en"
+    assert detect_language("123 !!!") == "und"
+    assert detect_language("") == "und"
+
+
+def test_normalize_normal_record_13_fields_and_dedupe(conn, clock, settings):
+    source = make_source(conn, clock)
+    insert_hn_raw(conn, clock, source["id"], external_id="1", body="<p>Hello &amp; world</p>", published_at="2026-12-17T10:00:00Z")
+    insert_hn_raw(conn, clock, source["id"], external_id="2", body="Hello & world", published_at="2026-12-17T10:00:00Z")
+    stats = run_process(conn, clock=clock, settings=settings, limit=10)
+    assert stats.normalized_created == 2
+    rows = signals_repo.list_normalized(conn)
+    assert len(rows) == 2
+    for row in rows:
+        assert row["normalization_version"] == NORMALIZATION_VERSION
+        assert row["body"] == "Hello & world"
+        assert row["lang"] == "en"
+        assert row["content_type"] in {"comment", "post"}
+        assert row["content_hash"]
+        assert json.loads(row["metadata_json"])["source_key"] == "hn"
+    rels = conn.execute("SELECT * FROM signal_relations WHERE rel_type='duplicate_of'").fetchall()
+    assert len(rels) == 1
+    assert rels[0]["from_signal_id"] < rels[0]["to_signal_id"]
+
+    again = run_process(conn, clock=clock, settings=settings, limit=10)
+    assert again.normalized_created == 0
+    assert len(signals_repo.list_normalized(conn)) == 2
+    assert len(conn.execute("SELECT * FROM signal_relations").fetchall()) == 1
+
+
+def test_normalize_edge_inputs(conn, clock, settings):
+    source = make_source(conn, clock)
+    insert_hn_raw(conn, clock, source["id"], external_id="emoji", body="😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀")
+    insert_hn_raw(conn, clock, source["id"], external_id="long", body="x" * 60000)
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    rows = {r["external_id"]: r for r in signals_repo.list_normalized(conn)}
+    assert rows["emoji"]["lang"] == "und"
+    assert len(rows["long"]["body"]) == 60000
+
+
+def test_filter_and_tag_boundaries():
+    rules = load_all_rules("rules")
+    assert filter_signal("", rules["filters"]).status == "rejected"
+    assert filter_signal("hello world this is enough", rules["filters"]).status == "accepted"
+    assert filter_signal("https://example.com/only-link", rules["filters"]).status == "rejected"
+    tags_und = evaluate_tags("plain text", "und", rules["tags"])
+    assert len(tags_und) == 10
+    assert all(t["value"] == "unknown" for t in tags_und)
+    eg = derive_egrade(tags_und)
+    assert eg.needs_review is True
+    assert eg.e_grade == "E0"
+
+
+def test_english_and_chinese_tags_positive_and_negative():
+    rules = load_all_rules("rules")
+    en_text = (
+        "Our team is frustrated and we would pay for an alternative to the manual spreadsheet workflow. "
+        "We spend $400 every week; looking for a vendor because the urgent budget is $5000 and requires a workaround."
+    )
+    tags = {t["tag"]: t for t in evaluate_tags(en_text, "en", rules["tags"])}
+    for name in TAG_NAMES:
+        assert tags[name]["value"] == "true", name
+        assert tags[name]["rule_id"] != "none"
+        offset = tags[name]["evidence_offset"]
+        assert en_text[offset : offset + len(tags[name]["evidence_quote"])] == tags[name]["evidence_quote"]
+
+    zh_text = "我们公司这个流程太慢很麻烦，每天都要重复手工整理，现在用表格凑合，愿意付费，预算 50000 元，很紧急尽快找替代方案，求推荐外包团队。"
+    zh_tags = {t["tag"]: t for t in evaluate_tags(zh_text, "zh", rules["tags"])}
+    for name in TAG_NAMES:
+        assert zh_tags[name]["value"] == "true", name
+
+    negative = evaluate_tags("The weather is nice today and the sky is blue.", "en", rules["tags"])
+    assert any(t["value"] == "false" for t in negative)
+
+    e3 = derive_egrade([
+        {"tag": "budget_evidence", "value": "true"},
+        *[{"tag": t, "value": "false"} for t in TAG_NAMES if t != "budget_evidence"],
+    ])
+    assert e3.e_grade == "E3"
+    e2 = derive_egrade([
+        {"tag": "spending_signal", "value": "true"},
+        *[{"tag": t, "value": "false"} for t in TAG_NAMES if t != "spending_signal" and t not in {"budget_evidence", "supplier_seeking"}],
+    ])
+    assert e2.e_grade == "E2"
+    e1 = derive_egrade([
+        {"tag": "pain_signal", "value": "true"},
+        *[{"tag": t, "value": "false"} for t in TAG_NAMES if t != "pain_signal" and t not in {"budget_evidence", "supplier_seeking", "spending_signal", "workaround_signal"}],
+    ])
+    assert e1.e_grade == "E1"
+    unknown_higher = derive_egrade([
+        {"tag": "pain_signal", "value": "true"},
+        {"tag": "spending_signal", "value": "unknown"},
+        *[{"tag": t, "value": "false"} for t in TAG_NAMES if t not in {"pain_signal", "spending_signal"}],
+    ])
+    assert unknown_higher.e_grade == "E1"
+    assert unknown_higher.needs_review is True
+    assert "spending_signal" in unknown_higher.e_grade_reason
+
+
+def test_classification_and_process_idempotency(conn, clock, settings):
+    rules = load_all_rules("rules")
+    cats = classify_signal("We need a tool for our api and developer workflow", "en", rules["classification"])
+    assert "software_and_technology" in cats
+    assert classify_signal("nothing relevant here at all", "en", rules["classification"]) == ["other"]
+
+    source = make_source(conn, clock)
+    insert_hn_raw(conn, clock, source["id"], external_id="1")
+    stats = run_process(conn, clock=clock, settings=settings, limit=10)
+    assert stats.accepted == 1
+    row = rules_repo.list_processing(conn)[0]
+    assert row["filter_rule_version"] == "filters-v1"
+    assert row["tag_rule_version"] == "tags-v1"
+    assert row["classification_version"] == "cls-v1"
+    assert len(rules_repo.get_tags(conn, row["id"])) == 10
+    again = run_process(conn, clock=clock, settings=settings, limit=10)
+    assert again.processed == 0
+    assert len(rules_repo.list_processing(conn)) == 1

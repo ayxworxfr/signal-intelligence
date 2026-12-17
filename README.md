@@ -1,0 +1,82 @@
+# Signal Intelligence Engine (SIE)
+
+SIE collects public information from a small set of sources, normalizes it, applies deterministic rules, deduplicates and bundles signals, and sends only the useful bundles to a model through a single AI Gateway. Every conclusion in the weekly report can be traced back to a contiguous quote in an original signal.
+
+## Requirements
+
+- Python 3.12
+- A writable SQLite database path
+- DeepSeek API key (only needed by `sie analyze` / worker analysis)
+- Optional Telegram bot token and chat id for outbound alerts
+
+## Install
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+cp .env.example .env
+.venv/bin/sie db migrate
+```
+
+`sie db migrate` applies `migrations/001_schema_core.sql`, `002_schema_opportunity.sql`, and `003_internal_scheduler.sql` in filename order. It is idempotent and refuses to continue if an applied migration file changed.
+
+## Configuration
+
+Configuration comes from environment variables and an optional `.env` in the working directory (or the file named by `SIE_ENV_FILE`). Never commit `.env`.
+
+Main variables:
+
+- `SIE_DB_PATH` (default `data/sie.db`)
+- `SIE_BACKUP_DIR` (default `backup`)
+- `DEEPSEEK_API_KEY`, `SIE_MODEL_NAME`, `SIE_MODEL_BASE_URL`
+- `SIE_INPUT_PRICE_PER_MTOK`, `SIE_OUTPUT_PRICE_PER_MTOK`
+- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+- `GITHUB_TOKEN` (read-only PAT for the GitHub Search adapter)
+
+## CLI overview
+
+All write commands support `--dry-run`. Exit codes are `0` success, `1` business failure, `2` argument/configuration error.
+
+```bash
+sie db migrate [--dry-run]
+sie source add --key hn --file config/sources.yaml
+sie source add --key hn --name "Hacker News" --kind api --schedule '{"kind":"interval","minutes":60}' --terms-url URL --verified-at 2026-12-17 --dry-run
+sie source list
+sie source enable hn
+sie source disable hn
+sie source test hn
+sie collect --source hn --limit 200
+sie import csv path/to/jd.csv --source jd_csv
+sie process --limit 500
+sie build --window 14d --min-members 3
+sie analyze --limit 20
+sie bundle feedback --bundle-id 1 --label good --note "useful cluster"
+sie bundle merge --into 1 --from 2
+sie bundle split --bundle-id 1 --signal-id 12
+sie opportunity list
+sie opportunity show 1
+sie opportunity event add --opportunity-id 1 --type interview --note "talked to buyer"
+sie report weekly [--week 2026-W51]
+sie report daily
+sie report source-quality
+sie backup [--retain 14] [--verify backup/sie-2026-12-17.db]
+sie health
+sie worker --poll 30
+```
+
+## Data model
+
+The 17 business tables follow `docs/SIE-方案设计.md` with one naming adjustment requested for this implementation: timestamp columns that were `created_at` / `updated_at` are named `create_time` / `update_time` throughout. An internal `worker_tasks` table (migration `003`) stores maintenance schedules for the daily pipeline and backup; it is not a business table.
+
+## Worker
+
+`sie worker --poll 30` performs due source collection, daily maintenance (`process` + `build` at 02:20 Asia/Shanghai and `backup` at 03:10), analysis queue consumption, and health checks. A systemd unit is provided at `deploy/sie-worker.service` (`Restart=always`, `MemoryMax=1G`). Logs are single-line JSON on stderr/journald with `run_id` and never contain message bodies, tokens, or API keys.
+
+## Tests
+
+```bash
+.venv/bin/pytest -q
+```
+
+Tests use temporary SQLite databases, `httpx.MockTransport`, a deterministic fake gateway, and an injected clock. They do not access the network or need real credentials.

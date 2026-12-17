@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import json
+
+from conftest import insert_hn_raw, make_source
+from sie.bundling import (
+    build_bundles,
+    parse_window_days,
+    record_bundle_feedback,
+    record_bundle_merge,
+    record_bundle_split,
+)
+from sie.process import run_process
+from sie.repositories import bundles as bundles_repo
+from sie.repositories import feedback as feedback_repo
+from sie.repositories import jobs as jobs_repo
+from sie.repositories import relations as relations_repo
+from sie.repositories import signals as signals_repo
+from sie.routing import load_routing_rules, match_fast_track
+from sie.scoring import compute_display_score, compute_priority_key
+from sie.similarity import similarity
+from sie.sources.schedule import next_run_at
+
+
+def test_five_fast_track_classes_en_zh():
+    rules = load_routing_rules("rules/routing.yaml")
+    en_cases = [
+        "We have a $5000 budget for procurement of this service.",
+        "We are seeking suppliers for an annual contract and request proposals.",
+        "Who can build a custom reporting dashboard for our team?",
+        "We would pay for a tool because this manual process is a real problem.",
+        "Our company needs to build an automated invoice integration.",
+    ]
+    zh_cases = [
+        "我们公司有 50000 元采购预算，需要购买设备。",
+        "现公开征集供应商，欢迎投标报价。",
+        "谁能承接这个数据整理项目？",
+        "我们愿意付费，因为手工对账太耗时。",
+        "我们公司需要开发一套自动报表系统。",
+    ]
+    for text in en_cases:
+        assert match_fast_track(text, "en", rules) is not None, text
+    for text in zh_cases:
+        assert match_fast_track(text, "zh", rules) is not None, text
+    assert match_fast_track("The weather is nice today and we had lunch.", "en", rules) is None
+    assert match_fast_track("今天天气很好，我们出去散步。", "zh", rules) is None
+
+
+def test_scoring_formulas():
+    assert compute_priority_key("E3", "single", 5, 10) == 3 * 1_000_000 + 100_000 + 5_000 + 989
+    assert compute_priority_key("E0", "cluster", 200, 1000) == 0 + 0 + 99 * 1_000 + 0
+    assert compute_display_score("E0", 0, 1, missing_time=False, missing_link=False) == 20
+    assert compute_display_score("E3", 10, 2, missing_time=False, missing_link=False) == 100
+    assert compute_display_score("E2", 1, 1, missing_time=True, missing_link=True) == 52
+    assert compute_display_score("E0", 0, 1, missing_time=True, missing_link=False) == 10
+    assert parse_window_days("14d") == 14
+
+
+def _insert_and_process(conn, clock, settings, source_id, *, external_id, body, author="alice", title="t", published_at="2026-12-17T10:00:00Z"):
+    insert_hn_raw(conn, clock, source_id, external_id=external_id, body=body, author=author, title=title, published_at=published_at)
+    run_process(conn, clock=clock, settings=settings, limit=50)
+
+
+def test_single_and_cluster_bundles_supersede_and_dry_run(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    insert_hn_raw(conn, clock, source["id"], external_id="single1", body="Who can build a custom reporting dashboard for our team? We are ready.")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    dry = build_bundles(conn, clock=clock, settings=settings, dry_run=True)
+    assert dry.singles_created == 1
+    assert bundles_repo.list_bundles(conn) == []
+    assert jobs_repo.list_jobs(conn) == []
+
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 1
+    assert stats.jobs_created == 1
+    bundle = bundles_repo.list_bundles(conn)[0]
+    assert bundle["bundle_type"] == "single"
+    assert bundle["cluster_key"] is None
+    assert len(bundles_repo.get_members(conn, bundle["id"])) == 1
+    again = build_bundles(conn, clock=clock, settings=settings)
+    assert again.singles_created == 0
+    assert len(bundles_repo.list_bundles(conn)) == 1
+
+    # Cluster: 2 different authors and a very similar body (not fast-track).
+    body = "We run a small accounting firm and manual invoice reconciliation takes too much time every week for our staff."
+    other = "We run a small accounting firm and manual invoice reconciliation takes too much time every week for the staff."
+    insert_hn_raw(conn, clock, source["id"], external_id="c1", body=body, author="alice")
+    insert_hn_raw(conn, clock, source["id"], external_id="c2", body=other, author="bob")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    from sie.relations import run_similarity
+
+    rels = run_similarity(conn, clock)
+    assert rels.created >= 1
+    cluster_dry = build_bundles(conn, clock=clock, settings=settings, dry_run=True)
+    assert cluster_dry.clusters_created >= 1
+    cluster_stats = build_bundles(conn, clock=clock, settings=settings)
+    assert cluster_stats.clusters_created == 1
+    clusters = [b for b in bundles_repo.list_bundles(conn) if b["bundle_type"] == "cluster"]
+    assert len(clusters) == 1
+    old = clusters[0]
+    assert old["status"] == "active"
+    assert old["author_count"] == 2
+    assert old["cluster_key"]
+
+    # Add a third member: new bundle supersedes old active one with same cluster_key.
+    third = "We run a small accounting firm and manual invoice reconciliation takes too much time every week for staff."
+    insert_hn_raw(conn, clock, source["id"], external_id="c3", body=third, author="carol")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    run_similarity(conn, clock)
+    stats3 = build_bundles(conn, clock=clock, settings=settings)
+    assert stats3.clusters_created == 1
+    assert stats3.superseded == 1
+    active = bundles_repo.active_bundle_for_cluster(conn, old["cluster_key"])
+    assert active is not None and active["id"] != old["id"]
+    old_row = bundles_repo.get_bundle(conn, old["id"])
+    assert old_row["status"] == "superseded"
+    assert len(bundles_repo.get_members(conn, active["id"])) == 3
+
+
+def test_cluster_requires_three_members_or_two_authors(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    body = "Our small clinic spends too much time weekly on manual patient scheduling and phone reminders."
+    other = "Our small clinic spends too much time weekly on manual patient scheduling and phone reminder calls."
+    insert_hn_raw(conn, clock, source["id"], external_id="p1", body=body, author="same")
+    insert_hn_raw(conn, clock, source["id"], external_id="p2", body=other, author="same")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    from sie.relations import run_similarity
+
+    run_similarity(conn, clock)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.clusters_created == 0
+
+    # Same two-author setup would qualify; verify independent author counting.
+    insert_hn_raw(conn, clock, source["id"], external_id="p3", body=body + " Extra detail.", author="other")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    run_similarity(conn, clock)
+    stats2 = build_bundles(conn, clock=clock, settings=settings)
+    assert stats2.clusters_created == 1
+
+
+def test_bundle_feedback_does_not_mutate_bundle(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    insert_hn_raw(conn, clock, source["id"], external_id="single", body="Who can build a custom reporting dashboard for our team? We are ready.")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    bundle = bundles_repo.list_bundles(conn)[0]
+    before = dict(bundle)
+    fid = record_bundle_feedback(conn, clock, bundle_id=bundle["id"], label="good", note="useful")
+    assert fid is not None
+    assert bundles_repo.get_bundle(conn, bundle["id"])["status"] == before["status"]
+    merge_id = record_bundle_merge(conn, clock, into_bundle_id=bundle["id"], from_bundle_ids=[bundle["id"]])
+    assert merge_id is not None
+    split_id = record_bundle_split(conn, clock, bundle_id=bundle["id"], signal_id=bundles_repo.get_members(conn, bundle["id"])[0])
+    assert split_id is not None
+    assert len(feedback_repo.list_feedback(conn)) == 3

@@ -1,0 +1,59 @@
+"""opportunity list/show/event subcommands."""
+
+from __future__ import annotations
+
+import json
+
+from ..clock import Clock
+from ..db import connect_for_command
+from ..errors import ConfigError
+from ..opportunities.service import add_opportunity_event, get_opportunity_detail
+from ..repositories import opportunities as opp_repo
+
+
+def handle_opportunity(args, settings, clock: Clock) -> int:
+    conn = connect_for_command(settings.db_path, dry_run=getattr(args, "dry_run", False))
+    try:
+        action = args.opportunity_action
+        if action == "list":
+            for opp in opp_repo.list_opportunities(conn):
+                print(
+                    "\t".join(
+                        [
+                            str(opp["id"]),
+                            opp["status"],
+                            opp["v_grade"],
+                            str(opp.get("opportunity_score") if opp.get("opportunity_score") is not None else ""),
+                            opp["title"],
+                        ]
+                    )
+                )
+            return 0
+        if action == "show":
+            detail = get_opportunity_detail(conn, args.opportunity_id)
+            if detail is None:
+                print(json.dumps({"error": f"opportunity not found: {args.opportunity_id}"}, ensure_ascii=False))
+                return 1
+            print(json.dumps(detail, ensure_ascii=False, indent=2))
+            return 0
+        if action == "event":
+            if getattr(args, "event_action", None) != "add":
+                raise ConfigError("opportunity event supports only 'add'")
+            result = add_opportunity_event(
+                conn,
+                clock=clock,
+                opportunity_id=args.opportunity_id,
+                event_type=args.type,
+                to_status=getattr(args, "to_status", None),
+                amount=getattr(args, "amount", None),
+                currency=getattr(args, "currency", None),
+                occurred_at=getattr(args, "occurred_at", None),
+                operator=getattr(args, "operator", None) or settings.operator,
+                note=getattr(args, "note", None),
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(result.__dict__, ensure_ascii=False))
+            return 0
+        raise ConfigError(f"unknown opportunity action: {action}")
+    finally:
+        conn.close()

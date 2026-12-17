@@ -1,0 +1,432 @@
+"""Fast-track single bundles, clustered bundles, supersede flow, and job creation."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from .clock import Clock, parse_iso
+from .db import transaction
+from .errors import BusinessError, ConfigError
+from .repositories import bundles as bundles_repo
+from .repositories import feedback as feedback_repo
+from .repositories import jobs as jobs_repo
+from .repositories import relations as relations_repo
+from .repositories import rules as rules_repo
+from .relations import run_similarity, similarity_candidate_pairs
+from .routing import FastTrackResult, load_routing_rules, match_fast_track
+from .scoring import (
+    BUNDLE_ALGORITHM_VERSION,
+    compute_display_score,
+    compute_priority_key,
+    grade_number,
+)
+from .similarity import keyword_fingerprint, normalize_for_similarity
+
+
+@dataclass
+class BuildStats:
+    singles_created: int = 0
+    clusters_created: int = 0
+    superseded: int = 0
+    jobs_created: int = 0
+    candidates: int = 0
+    dry_run: bool = False
+
+
+def parse_window_days(window: str | int) -> int:
+    if isinstance(window, int):
+        if window <= 0:
+            raise ConfigError("window must be positive")
+        return window
+    text = str(window).strip().lower()
+    if text.endswith("d"):
+        text = text[:-1]
+    try:
+        days = int(text)
+    except ValueError as exc:
+        raise ConfigError("window must look like 14d") from exc
+    if days <= 0:
+        raise ConfigError("window must be positive")
+    return days
+
+
+parse_window = parse_window_days
+
+
+def _parse_ts(value: Any) -> datetime | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    try:
+        return parse_iso(str(value))
+    except ValueError:
+        return None
+
+
+def _author_identity(record: dict[str, Any]) -> str:
+    author_id = record.get("author_id")
+    if author_id not in (None, ""):
+        return f"id:{author_id}"
+    author_name = record.get("author_name")
+    if author_name not in (None, ""):
+        return f"name:{str(author_name).strip().lower()}"
+    return f"signal:{record['id']}"
+
+
+def _member_time(record: dict[str, Any]) -> str:
+    return str(record.get("published_at") or record.get("create_time") or "")
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _bundle_input_hash(prefix: str, members: list[dict[str, Any]]) -> str:
+    parts = []
+    for record in sorted(members, key=lambda r: int(r["id"])):
+        parts.append(
+            "|".join(
+                [
+                    str(record["id"]),
+                    str(record.get("content_hash") or ""),
+                    str(record.get("normalization_version") or ""),
+                    str(record.get("source_id") or ""),
+                ]
+            )
+        )
+    return _sha256(prefix + "||" + "||".join(parts))
+
+
+def _cluster_key(members: list[dict[str, Any]]) -> str:
+    representative = min(members, key=lambda r: int(r["id"]))
+    categories = representative.get("categories") or ["other"]
+    category_part = ",".join(sorted(str(c) for c in categories))
+    text_part = keyword_fingerprint(str(representative.get("body") or ""))
+    return _sha256(f"{category_part}|{text_part}")
+
+
+def _create_bundle_and_job(
+    conn,
+    *,
+    settings: Any,
+    clock: Clock,
+    bundle_type: str,
+    bundle_key: str,
+    cluster_key: str | None,
+    input_hash: str,
+    members: list[dict[str, Any]],
+    author_count: int,
+    source_count: int,
+    max_e_grade: str,
+    priority_key: int,
+    task_type: str,
+    dry_run: bool,
+    stats: BuildStats,
+    supersede_key: str | None = None,
+) -> int | None:
+    times = [_member_time(m) for m in members]
+    valid_times = [t for t in times if t]
+    window_start = min(valid_times) if valid_times else clock.now_iso()
+    window_end = max(valid_times) if valid_times else clock.now_iso()
+    if dry_run:
+        return None
+    with transaction(conn):
+        if supersede_key:
+            bundles_repo.supersede_active_cluster(conn, supersede_key)
+            stats.superseded += 1
+        bundle_id = bundles_repo.insert_bundle(
+            conn,
+            bundle_key=bundle_key,
+            bundle_type=bundle_type,
+            cluster_key=cluster_key,
+            algorithm_version=BUNDLE_ALGORITHM_VERSION,
+            input_hash=input_hash,
+            window_start=window_start,
+            window_end=window_end,
+            member_ids=[int(m["id"]) for m in members],
+            author_count=author_count,
+            source_count=source_count,
+            max_e_grade=max_e_grade,
+            priority_key=priority_key,
+            create_time=clock.now_iso(),
+        )
+        jobs_repo.create_job(
+            conn,
+            bundle_id=bundle_id,
+            prompt_version=settings.prompt_version,
+            schema_version=settings.schema_version,
+            model_name=settings.model_name,
+            input_hash=input_hash,
+            task_type=task_type,
+            priority_key=priority_key,
+            create_time=clock.now_iso(),
+        )
+        stats.jobs_created += 1
+    return bundle_id
+
+
+def build_bundles(
+    conn,
+    *,
+    clock: Clock,
+    settings: Any,
+    window: str | int = "14d",
+    min_members: int = 3,
+    dry_run: bool = False,
+) -> BuildStats:
+    window_days = parse_window_days(window)
+    if min_members < 1:
+        raise ConfigError("min_members must be >= 1")
+    stats = BuildStats(dry_run=dry_run)
+    accepted = rules_repo.accepted_signals_with_rules(conn)
+    stats.candidates = len(accepted)
+    if not accepted:
+        return stats
+    dry_run_pairs: list[tuple[int, int]] | None = None
+    if not dry_run:
+        metric = run_similarity(conn, clock, window_days=window_days, algorithm_version="sim-v1")
+        del metric
+    else:
+        _, filtered = similarity_candidate_pairs(conn, window_days=window_days)
+        dry_run_pairs = [(p.from_signal_id, p.to_signal_id) for p, _ in filtered]
+    routing_rules = load_routing_rules(Path(settings.rules_dir) / "routing.yaml" if getattr(settings, "rules_dir", None) else None)
+    records: dict[int, dict[str, Any]] = {}
+    fast_ids: set[int] = set()
+    for record in accepted:
+        sid = int(record["id"])
+        records[sid] = record
+        body = str(record.get("body") or "")
+        lang = str(record.get("lang") or "und")
+        if match_fast_track(body, lang, routing_rules) is not None:
+            fast_ids.add(sid)
+
+    now = clock.now()
+
+    # Fast-track single-signal bundles.
+    for sid in sorted(fast_ids):
+        record = records[sid]
+        bundle_key = _sha256(f"single|{BUNDLE_ALGORITHM_VERSION}|{sid}")
+        existing = bundles_repo.get_bundle_by_key(conn, bundle_key)
+        if existing is not None:
+            continue
+        times = _parse_ts(_member_time(record))
+        days_since = max(0, (now - times).days) if times else 0
+        e_grade = str(record.get("e_grade") or "E0")
+        pkey = compute_priority_key(e_grade, "single", 1, days_since)
+        input_hash = _bundle_input_hash("single", [record])
+        if not dry_run:
+            _create_bundle_and_job(
+                conn,
+                settings=settings,
+                clock=clock,
+                bundle_type="single",
+                bundle_key=bundle_key,
+                cluster_key=None,
+                input_hash=input_hash,
+                members=[record],
+                author_count=1,
+                source_count=1,
+                max_e_grade=e_grade,
+                priority_key=pkey,
+                task_type="full",
+                dry_run=False,
+                stats=stats,
+            )
+        stats.singles_created += 1
+
+    # Cluster graph from persisted similar relations between non-fast accepted signals.
+    relevant = {sid: rec for sid, rec in records.items() if sid not in fast_ids}
+    parent = {sid: sid for sid in relevant}
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    if dry_run_pairs is not None:
+        relation_pairs = dry_run_pairs
+    else:
+        relation_pairs = [
+            (int(row["from_signal_id"]), int(row["to_signal_id"]))
+            for row in conn.execute(
+                """
+                SELECT from_signal_id, to_signal_id FROM signal_relations
+                WHERE rel_type IN ('similar_to','same_topic_candidate')
+                ORDER BY id
+                """
+            ).fetchall()
+        ]
+    for a, b in relation_pairs:
+        if a not in relevant or b not in relevant:
+            continue
+        rec_a, rec_b = relevant[a], relevant[b]
+        cats_a = set(rec_a.get("categories") or [])
+        cats_b = set(rec_b.get("categories") or [])
+        if not (cats_a & cats_b):
+            continue
+        ta = _parse_ts(_member_time(rec_a))
+        tb = _parse_ts(_member_time(rec_b))
+        if ta is not None and tb is not None and abs((ta - tb).total_seconds()) > window_days * 86400:
+            continue
+        union(a, b)
+
+    groups: dict[int, list[int]] = {}
+    for sid in sorted(relevant):
+        groups.setdefault(find(sid), []).append(sid)
+
+    for root in sorted(groups):
+        member_ids = sorted(groups[root])
+        if len(member_ids) < 2:
+            continue
+        members = [relevant[sid] for sid in member_ids]
+        authors = {_author_identity(m) for m in members}
+        sources = {int(m["source_id"]) for m in members if m.get("source_id") is not None}
+        author_count = len(authors)
+        source_count = len(sources)
+        if len(member_ids) < min_members and author_count < 2:
+            continue
+        cluster_key = _cluster_key(members)
+        bundle_key = _sha256(
+            f"cluster|{BUNDLE_ALGORITHM_VERSION}|" + ",".join(str(sid) for sid in member_ids)
+        )
+        existing_same = bundles_repo.get_bundle_by_key(conn, bundle_key)
+        if existing_same is not None:
+            continue
+        active = bundles_repo.active_bundle_for_cluster(conn, cluster_key)
+        old_member_ids: set[int] = set()
+        task_type = "full"
+        supersede = False
+        if active is not None:
+            old_member_ids = set(bundles_repo.get_members(conn, int(active["id"])))
+            if old_member_ids == set(member_ids):
+                continue
+            new_member_count = len(set(member_ids) - old_member_ids)
+            task_type = "incremental" if new_member_count < 3 else "full"
+            supersede = True
+        max_grade = "E0"
+        for member in members:
+            grade = str(member.get("e_grade") or "E0")
+            if grade_number(grade) > grade_number(max_grade):
+                max_grade = grade
+        times = [_parse_ts(_member_time(m)) for m in members]
+        valid_times = [t for t in times if t is not None]
+        latest = max(valid_times) if valid_times else now
+        days_since = max(0, (now - latest).days)
+        pkey = compute_priority_key(max_grade, "cluster", author_count, days_since)
+        input_hash = _bundle_input_hash("cluster", members)
+        if not dry_run:
+            _create_bundle_and_job(
+                conn,
+                settings=settings,
+                clock=clock,
+                bundle_type="cluster",
+                bundle_key=bundle_key,
+                cluster_key=cluster_key,
+                input_hash=input_hash,
+                members=members,
+                author_count=author_count,
+                source_count=source_count,
+                max_e_grade=max_grade,
+                priority_key=pkey,
+                task_type=task_type,
+                dry_run=False,
+                stats=stats,
+                supersede_key=cluster_key if supersede else None,
+            )
+            stats.clusters_created += 1
+        else:
+            stats.clusters_created += 1
+            stats.jobs_created += 1
+            if supersede:
+                stats.superseded += 1
+    return stats
+
+
+def record_bundle_feedback(
+    conn,
+    clock: Clock,
+    *,
+    bundle_id: int,
+    label: str,
+    note: str | None = None,
+    dry_run: bool = False,
+) -> int | None:
+    if not label.strip():
+        raise BusinessError("feedback label is required")
+    bundle = bundles_repo.get_bundle(conn, int(bundle_id))
+    if bundle is None:
+        raise BusinessError(f"bundle not found: {bundle_id}")
+    if dry_run:
+        return None
+    return feedback_repo.insert_feedback(
+        conn,
+        target_type="bundle",
+        target_id=str(bundle_id),
+        label=label.strip(),
+        note=note,
+        create_time=clock.now_iso(),
+    )
+
+
+def record_bundle_merge(
+    conn,
+    clock: Clock,
+    *,
+    into_bundle_id: int,
+    from_bundle_ids: list[int],
+    note: str | None = None,
+    dry_run: bool = False,
+) -> int | None:
+    if not from_bundle_ids:
+        raise BusinessError("--from is required at least once")
+    for bid in [into_bundle_id, *from_bundle_ids]:
+        if bundles_repo.get_bundle(conn, int(bid)) is None:
+            raise BusinessError(f"bundle not found: {bid}")
+    if dry_run:
+        return None
+    return feedback_repo.insert_feedback(
+        conn,
+        target_type="bundle",
+        target_id=str(into_bundle_id),
+        label="merge",
+        note=json.dumps({"from": from_bundle_ids, "note": note}, ensure_ascii=False),
+        create_time=clock.now_iso(),
+    )
+
+
+def record_bundle_split(
+    conn,
+    clock: Clock,
+    *,
+    bundle_id: int,
+    signal_id: int,
+    note: str | None = None,
+    dry_run: bool = False,
+) -> int | None:
+    bundle = bundles_repo.get_bundle(conn, int(bundle_id))
+    if bundle is None:
+        raise BusinessError(f"bundle not found: {bundle_id}")
+    if signal_id not in bundles_repo.get_members(conn, int(bundle_id)):
+        raise BusinessError(f"signal {signal_id} is not a member of bundle {bundle_id}")
+    if dry_run:
+        return None
+    return feedback_repo.insert_feedback(
+        conn,
+        target_type="bundle",
+        target_id=str(bundle_id),
+        label="split",
+        note=json.dumps({"signal_id": signal_id, "note": note}, ensure_ascii=False),
+        create_time=clock.now_iso(),
+    )

@@ -1,0 +1,271 @@
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from conftest import make_source
+from sie.errors import BusinessError, ConfigError
+from sie.repositories import sources as sources_repo
+from sie.sources.appstore import AppStoreAdapter
+from sie.sources.github import GitHubAdapter
+from sie.sources.hn import HNAdapter
+from sie.sources.http import HttpClient, RequestBudget
+from sie.sources.ingest import collect_source
+from sie.sources.service import add_sources_from_file, set_enabled, test_source as run_source_test
+from sie.sources.stackexchange import StackExchangeAdapter
+
+
+def _client(handler, *, timeout=20.0):
+    transport = httpx.MockTransport(handler)
+    http = HttpClient(client=httpx.Client(transport=transport), timeout=timeout)
+    return http
+
+
+def test_source_service_add_duplicate_enable_disable(conn, clock, settings):
+    source = make_source(conn, clock)
+    assert source["source_key"] == "hn"
+    with pytest.raises(BusinessError):
+        make_source(conn, clock)
+    disabled = set_enabled(conn, clock, source_key="hn", enabled=False)
+    assert disabled["enabled"] is False
+    row = sources_repo.get_source(conn, "hn")
+    assert row["enabled"] == 0
+    set_enabled(conn, clock, source_key="hn", enabled=True)
+    assert sources_repo.get_source(conn, "hn")["enabled"] == 1
+
+
+def test_source_add_dry_run_and_missing_terms(conn, clock):
+    from sie.sources.service import add_source
+
+    before = len(sources_repo.list_sources(conn))
+    dry = add_source(
+        conn,
+        clock,
+        data={
+            "source_key": "hn2",
+            "display_name": "HN2",
+            "kind": "api",
+            "schedule": {"kind": "interval", "minutes": 60},
+            "terms_url": "https://example.test/terms",
+            "verified_at": "2026-12-17",
+        },
+        dry_run=True,
+    )
+    assert dry["id"] is None
+    assert len(sources_repo.list_sources(conn)) == before
+    with pytest.raises(ConfigError):
+        add_source(
+            conn,
+            clock,
+            data={
+                "source_key": "bad",
+                "display_name": "Bad",
+                "kind": "api",
+                "schedule": {"kind": "interval", "minutes": 5},
+            },
+        )
+
+
+def test_yaml_import_and_duplicate(tmp_path, conn, clock, settings):
+    yaml_path = tmp_path / "sources.yaml"
+    yaml_path.write_text(
+        """
+- source_key: hn
+  display_name: HN
+  kind: api
+  schedule: {kind: interval, minutes: 60}
+  terms_url: https://example.test/terms
+  verified_at: "2026-12-17"
+  allows_automation: true
+  allows_llm: true
+""",
+        encoding="utf-8",
+    )
+    result = add_sources_from_file(conn, clock, path=yaml_path)
+    assert len(result) == 1
+    with pytest.raises(BusinessError):
+        add_sources_from_file(conn, clock, path=yaml_path)
+    rows = sources_repo.list_sources(conn)
+    assert len(rows) == 1
+
+
+def test_hn_collect_and_duplicates(conn, clock, settings):
+    source = make_source(conn, clock)
+    count = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        count["n"] += 1
+        return httpx.Response(
+            200,
+            json={
+                "hits": [
+                    {"objectID": "1", "title": "t1", "comment_text": "<p>hello world long enough</p>", "author": "a", "created_at": "2026-12-17T10:00:00Z", "created_at_i": 100},
+                    {"objectID": "2", "title": "t2", "story_text": "story", "author": "b", "created_at": "2026-12-17T10:01:00Z", "created_at_i": 101},
+                    {"objectID": "1", "title": "dup", "comment_text": "dup", "author": "a", "created_at": "2026-12-17T10:00:00Z", "created_at_i": 100},
+                ],
+                "nbPages": 1,
+            },
+        )
+
+    stats = collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=200)
+    assert stats.status == "ok"
+    assert stats.fetched == 2
+    assert stats.inserted == 2
+    assert stats.duplicate == 0
+    assert count["n"] == 1
+    runs = sources_repo.list_source_runs(conn)
+    assert len(runs) == 1 and runs[0]["status"] == "ok"
+
+    stats2 = collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=200)
+    assert stats2.inserted == 0
+    assert stats2.duplicate == 2
+    assert len(sources_repo.list_raw_signals(conn)) == 2
+    assert len(sources_repo.list_source_runs(conn)) == 2
+
+
+def test_hn_network_error_no_partial_raw(conn, clock, settings):
+    source = make_source(conn, clock)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom", request=request)
+
+    stats = collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    assert stats.status == "failed"
+    assert stats.inserted == 0
+    assert sources_repo.list_raw_signals(conn) == []
+    run = sources_repo.list_source_runs(conn)[0]
+    assert run["status"] == "failed"
+    assert "Authorization" not in (run["error_excerpt"] or "")
+
+
+def test_hn_quota_exhausted_partial_keeps_first_page(conn, clock, settings):
+    source = make_source(conn, clock, config={"hits_per_page": 2, "queries": ["alt"], "tags": ["comment"]})
+    source["quota_limit"] = 1
+    source["quota_window_sec"] = 3600
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        page = int(dict(request.url.params).get("page", "0"))
+        if page == 0:
+            return httpx.Response(200, json={"hits": [
+                {"objectID": "1", "title": "t1", "comment_text": "a", "created_at_i": 1},
+                {"objectID": "2", "title": "t2", "comment_text": "b", "created_at_i": 2},
+            ], "nbPages": 2})
+        return httpx.Response(200, json={"hits": [], "nbPages": 2})
+
+    stats = collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=200)
+    assert stats.status == "partial"
+    assert stats.inserted == 2
+    assert stats.request_count == 1
+    assert sources_repo.list_source_runs(conn)[0]["cursor_json"] is not None
+
+
+def test_hn_dry_run_no_network(conn, clock, settings):
+    source = make_source(conn, clock)
+    called = {"n": 0}
+
+    def handler(request):
+        called["n"] += 1
+        return httpx.Response(200, json={})
+
+    stats = collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), dry_run=True)
+    assert stats.status == "dry_run"
+    assert called["n"] == 0
+    assert sources_repo.list_source_runs(conn) == []
+
+
+def test_source_test_failure_warns_without_disabling(conn, clock, settings):
+    make_source(conn, clock)
+
+    def handler(request):
+        raise httpx.ConnectError("no network", request=request)
+
+    result = run_source_test(conn, clock, source_key="hn", settings=settings, http_client=_client(handler))
+    assert result.ok is False
+    assert sources_repo.get_source(conn, "hn")["enabled"] == 1
+
+
+def test_stackexchange_pagination_and_quota_partial(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        key="stackexchange",
+        config={"sites": ["stackoverflow"], "queries": ["alt"], "pagesize": 2},
+    )
+    pages = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pages["n"] += 1
+        params = dict(request.url.params)
+        page = int(params.get("page", "1"))
+        if page == 1:
+            return httpx.Response(200, json={
+                "items": [
+                    {"question_id": 10, "title": "q1", "body": "<p>body one</p>", "link": "https://se/10", "creation_date": 1700000000, "owner": {"user_id": 1, "display_name": "u"}},
+                    {"question_id": 11, "title": "q2", "body": "<p>body two</p>", "link": "https://se/11", "creation_date": 1700000001, "owner": {"user_id": 2, "display_name": "v"}},
+                ],
+                "has_more": True,
+                "quota_remaining": 10,
+            })
+        return httpx.Response(200, json={"items": [], "has_more": True, "quota_remaining": 0})
+
+    stats = collect_source(conn, source=source, adapter=StackExchangeAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=4)
+    assert stats.status == "partial"
+    assert stats.inserted == 2
+    assert stats.request_count == 2
+
+
+def test_appstore_skips_metadata_and_empty_feed(conn, clock, settings):
+    source = make_source(conn, clock, key="appstore_cn", kind="feed", config={"country": "cn", "app_ids": ["123"]})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "feed": {
+                "entry": [
+                    {"im:name": {"label": "App metadata"}},
+                    {"id": {"label": "review-1"}, "title": {"label": "Great"}, "content": {"label": "This review body is long enough"}, "author": {"name": {"label": "A"}}, "updated": {"label": "2026-12-17T10:00:00Z"}, "link": {"attributes": {"href": "https://apps/1"}}, "im:rating": {"label": "5"}},
+                    {"id": {"label": "review-2"}, "title": {"label": "Bad"}, "content": {"label": "This review body is also long enough"}, "author": {"name": {"label": "B"}}, "updated": {"label": "2026-12-17T11:00:00Z"}, "link": {"attributes": {"href": "https://apps/2"}}, "im:rating": {"label": "2"}},
+                ]
+            }
+        })
+
+    stats = collect_source(conn, source=source, adapter=AppStoreAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    assert stats.status == "ok"
+    assert stats.inserted == 2
+    empty_source = make_source(conn, clock, key="appstore_us", kind="feed", config={"app_ids": ["999"]})
+    empty = collect_source(conn, source=empty_source, adapter=AppStoreAdapter(), clock=clock, settings=settings, http_client=_client(lambda r: httpx.Response(200, json={"feed": {}})), limit=10)
+    assert empty.status == "ok"
+    assert empty.inserted == 0
+
+
+def test_github_requires_token_and_sets_accept_header(conn, clock, settings):
+    source = make_source(conn, clock, key="github", enabled=False, config={"queries": ["x"]})
+    called = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        called["n"] += 1
+        assert request.headers.get("authorization") == "Bearer pat-test"
+        assert request.headers.get("accept") == "application/vnd.github+json"
+        return httpx.Response(200, json={"items": [
+            {"id": 7, "title": "Need tool", "body": "body", "html_url": "https://github.com/a/b/issues/7", "created_at": "2026-12-17T10:00:00Z", "user": {"id": 1, "login": "u"}}
+        ]})
+
+    settings_no_token = settings
+    settings_no_token.github_token = None
+    stats = collect_source(conn, source=source, adapter=GitHubAdapter(), clock=clock, settings=settings_no_token, http_client=_client(handler), limit=10)
+    assert stats.status == "failed"
+    assert called["n"] == 0
+    settings.github_token = "pat-test"
+    stats2 = collect_source(conn, source=source, adapter=GitHubAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    assert stats2.status == "ok"
+    assert stats2.inserted == 1
+
+
+def test_github_401_failed(conn, clock, settings):
+    settings.github_token = "pat-bad"
+    source = make_source(conn, clock, key="github", enabled=False, config={"queries": ["x"]})
+    stats = collect_source(conn, source=source, adapter=GitHubAdapter(), clock=clock, settings=settings, http_client=_client(lambda r: httpx.Response(401, json={"message": "Bad credentials"})), limit=10)
+    assert stats.status == "failed"
+    run = sources_repo.list_source_runs(conn)[0]
+    assert run["error_excerpt"] == "HTTP 401"

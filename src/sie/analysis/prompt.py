@@ -1,0 +1,156 @@
+"""Prompt loading and bundle rendering."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from ..errors import ConfigError
+from ..repositories import analyses as analyses_repo
+from ..repositories import bundles as bundles_repo
+from ..repositories import rules as rules_repo
+from ..repositories import signals as signals_repo
+
+
+def template_path(settings: Any) -> Path:
+    prompts_dir = Path(getattr(settings, "prompts_dir", "prompts"))
+    version = getattr(settings, "prompt_version", "v1")
+    candidate = prompts_dir / f"analysis_{version}.txt"
+    if candidate.exists():
+        return candidate
+    return prompts_dir / "analysis_v1.txt"
+
+
+def load_template(settings: Any) -> str:
+    path = template_path(settings)
+    if not path.exists():
+        raise ConfigError(f"prompt template not found: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def _signal_payload(conn, signal_id: int) -> dict[str, Any]:
+    signal = signals_repo.get_normalized(conn, signal_id)
+    if signal is None:
+        return {"signal_id": signal_id, "missing": True}
+    processing = rules_repo.get_latest_processing(conn, signal_id) or {}
+    tags = rules_repo.get_tags(conn, int(processing["id"])) if processing.get("id") else []
+    return {
+        "signal_id": signal_id,
+        "source_key": signal.get("source_key"),
+        "source_url": signal.get("source_url"),
+        "title": signal.get("title"),
+        "body": signal.get("body"),
+        "lang": signal.get("lang"),
+        "content_type": signal.get("content_type"),
+        "author_id": signal.get("author_id"),
+        "author_name": signal.get("author_name"),
+        "published_at": signal.get("published_at"),
+        "category": processing.get("categories", []),
+        "e_grade": processing.get("e_grade"),
+        "tags": {row["tag"]: row["value"] for row in tags},
+        "tag_evidence": [
+            {
+                "tag": row["tag"],
+                "rule_id": row["rule_id"],
+                "offset": row["evidence_offset"],
+                "quote": row["evidence_quote"],
+            }
+            for row in tags
+            if row["value"] == "true"
+        ],
+    }
+
+
+def previous_verified_output(conn, bundle: dict[str, Any]) -> str | None:
+    cluster_key = bundle.get("cluster_key")
+    if not cluster_key:
+        return None
+    row = conn.execute(
+        """
+        SELECT a.output_json FROM analyses a
+        JOIN signal_bundles b ON b.id = a.bundle_id
+        WHERE b.cluster_key = ? AND b.id != ? AND a.review_status = 'verified'
+        ORDER BY a.id DESC LIMIT 1
+        """,
+        (cluster_key, bundle["id"]),
+    ).fetchone()
+    return str(row["output_json"]) if row else None
+
+
+def build_bundle_payload(conn, bundle: dict[str, Any]) -> dict[str, Any]:
+    member_ids = bundles_repo.get_members(conn, int(bundle["id"]))
+    return {
+        "bundle_id": str(bundle["id"]),
+        "bundle_key": bundle.get("bundle_key"),
+        "bundle_type": bundle.get("bundle_type"),
+        "max_e_grade": bundle.get("max_e_grade"),
+        "member_count": bundle.get("member_count"),
+        "author_count": bundle.get("author_count"),
+        "source_count": bundle.get("source_count"),
+        "signals": [_signal_payload(conn, sid) for sid in member_ids],
+    }
+
+
+def build_prompt(
+    conn,
+    bundle: dict[str, Any],
+    *,
+    task_type: str,
+    settings: Any,
+    previous_analysis: str | None = None,
+) -> str:
+    template = load_template(settings)
+    payload = build_bundle_payload(conn, bundle)
+    if previous_analysis is None and task_type == "incremental":
+        previous_analysis = previous_verified_output(conn, bundle)
+    return (
+        template.replace("{{task_type}}", task_type)
+        .replace("{{bundle_json}}", json.dumps(payload, ensure_ascii=False, indent=2))
+        .replace("{{previous_analysis}}", previous_analysis or "")
+    )
+
+
+def build_messages(
+    conn,
+    bundle: dict[str, Any],
+    *,
+    task_type: str,
+    settings: Any,
+    previous_analysis: str | None = None,
+) -> list[dict[str, str]]:
+    prompt = build_prompt(
+        conn,
+        bundle,
+        task_type=task_type,
+        settings=settings,
+        previous_analysis=previous_analysis,
+    )
+    return [
+        {
+            "role": "system",
+            "content": "You are a precise market-signal analyst. Output one valid JSON object only; never invent evidence.",
+        },
+        {"role": "user", "content": prompt},
+    ]
+
+
+def independent_author_count(conn, bundle_id: int) -> int:
+    rows = conn.execute(
+        """
+        SELECT n.id, n.author_id, n.author_name
+        FROM bundle_members m
+        JOIN normalized_signals n ON n.id = m.signal_id
+        WHERE m.bundle_id = ?
+        """,
+        (bundle_id,),
+    ).fetchall()
+    identities: set[str] = set()
+    for row in rows:
+        if row["author_id"] not in (None, ""):
+            identities.add(f"id:{row['author_id']}")
+        elif row["author_name"] not in (None, ""):
+            identities.add(f"name:{str(row['author_name']).strip().lower()}")
+        else:
+            identities.add(f"signal:{row['id']}")
+    return len(identities)

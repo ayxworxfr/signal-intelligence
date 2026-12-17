@@ -1,0 +1,89 @@
+- source_key: hn
+  display_name: Hacker News
+  kind: api
+  enabled: true
+  schedule: {kind: interval, minutes: 60}
+  quota_limit: 500
+  quota_window_sec: 3600
+  terms_url: https://news.ycombinator.com/legal
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    official_url: https://hn.algolia.com/api/v1/search_by_date
+    base_url: https://hn.algolia.com/api/v1/search_by_date
+    queries:
+      - '"looking for an alternative to"'
+      - '"is there a tool that"'
+      - '"would pay for"'
+    tags: [comment, story]
+    hits_per_page: 50
+
+- source_key: stackexchange
+  display_name: Stack Exchange
+  kind: api
+  enabled: true
+  schedule: {kind: interval, minutes: 60}
+  quota_limit: 300
+  quota_window_sec: 86400
+  terms_url: https://stackexchange.com/legal/api-site-attribution
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    official_url: https://api.stackexchange.com/2.3/search/advanced
+    base_url: https://api.stackexchange.com/2.3/search/advanced
+    sites: [stackoverflow]
+    queries:
+      - "looking for a tool"
+      - "alternative to"
+    pagesize: 50
+
+- source_key: appstore_cn
+  display_name: App Store 评论（中国区）
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 60
+  quota_window_sec: 3600
+  terms_url: https://www.apple.com/legal/internet-services/itunes/
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    official_url: https://itunes.apple.com/cn/rss/customerreviews/page=1/id=414478124/sortby=mostrecent/json
+    country: cn
+    sortby: mostrecent
+    app_ids: ["414478124"]
+    max_pages: 1
+
+- source_key: jd_csv
+  display_name: 招聘 JD（人工 CSV）
+  kind: csv
+  enabled: true
+  schedule: {kind: daily, at: "02:20", tz: Asia/Shanghai}
+  terms_url: https://www.ccgp.gov.cn/
+  allows_automation: false
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    official_url: manual_csv
+    input_format: csv
+
+- source_key: github
+  display_name: GitHub Issues
+  kind: api
+  enabled: false
+  schedule: {kind: interval, minutes: 60}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    official_url: https://api.github.com/search/issues
+    base_url: https://api.github.com/search/issues
+    queries:
+      - '"looking for a tool" in:title,body'
+    per_page: 50

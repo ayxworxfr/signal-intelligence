@@ -1,0 +1,16 @@
+[Unit]
+Description=SIE worker
+After=network-online.target
+
+[Service]
+Type=simple
+User=sie
+WorkingDirectory=/opt/sie
+ExecStart=/opt/sie/.venv/bin/sie worker --poll 30
+Restart=always
+RestartSec=5
+MemoryMax=1G
+EnvironmentFile=/opt/sie/.env
+
+[Install]
+WantedBy=multi-user.target

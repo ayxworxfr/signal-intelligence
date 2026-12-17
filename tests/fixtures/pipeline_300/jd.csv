@@ -1,0 +1,76 @@
+external_id,title,body,author_name,source_url,published_at
+jd-3,Fixture signal 3,"Quarterly planning meeting notes cover office furniture, travel schedules, and the annual picnic for team 3.",author-3,https://jobs.example/jd/3,2026-12-15T08:51:00Z
+jd-7,Fixture signal 7,Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 0-3.,author-7,https://jobs.example/jd/7,2026-12-15T09:59:00Z
+jd-11,Fixture signal 11,小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号1-0。,author-11,https://jobs.example/jd/11,2026-12-15T11:07:00Z
+jd-15,Fixture signal 15,We would pay for a tool because this manual process is a real problem in case 15.,author-15,https://jobs.example/jd/15,2026-12-15T12:15:00Z
+jd-19,Fixture signal 19,加微信领取限时优惠，点击购买立即生效！,author-19,https://jobs.example/jd/19,2026-12-15T13:23:00Z
+jd-23,Fixture signal 23,"The city council published minutes about park benches, bicycle lanes, and tree planting for district 23.",author-23,https://jobs.example/jd/23,2026-12-15T14:31:00Z
+jd-27,Fixture signal 27,Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 2-3.,author-27,https://jobs.example/jd/27,2026-12-15T15:39:00Z
+jd-31,Fixture signal 31,小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号3-0。,author-31,https://jobs.example/jd/31,2026-12-15T16:47:00Z
+jd-35,Fixture signal 35,Who can build a custom reporting dashboard for our team for case 35?,author-35,https://jobs.example/jd/35,2026-12-15T17:55:00Z
+jd-39,Fixture signal 39,https://spam.example.com/offer/39,author-39,https://jobs.example/jd/39,2026-12-15T19:03:00Z
+jd-43,Fixture signal 43,A hiking group posted trail conditions and weather notes for the mountain route 43.,author-43,https://jobs.example/jd/43,2026-12-15T20:11:00Z
+jd-47,Fixture signal 47,Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 4-3.,author-47,https://jobs.example/jd/47,2026-12-15T21:19:00Z
+jd-51,Fixture signal 51,小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号5-0。,author-51,https://jobs.example/jd/51,2026-12-15T22:27:00Z
+jd-55,Fixture signal 55,案例 55：现公开征集供应商，欢迎投标报价。,author-55,https://jobs.example/jd/55,2026-12-15T23:35:00Z
+jd-59,Fixture signal 59,DM me on telegram for free followers and crypto giveaway act now.,author-59,https://jobs.example/jd/59,2026-12-16T00:43:00Z
+jd-63,Fixture signal 63,The local library announced extended weekend hours and a new chess club for visitors 63.,author-63,https://jobs.example/jd/63,2026-12-16T01:51:00Z
+jd-67,Fixture signal 67,Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 6-3.,author-67,https://jobs.example/jd/67,2026-12-16T02:59:00Z
+jd-71,Fixture signal 71,小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号7-0。,author-71,https://jobs.example/jd/71,2026-12-16T04:07:00Z
+jd-75,Fixture signal 75,We have a $8500 budget for procurement of equipment and services under case 75.,author-75,https://jobs.example/jd/75,2026-12-16T05:15:00Z
+jd-79,Fixture signal 79,加微信领取限时优惠，点击购买立即生效！,author-79,https://jobs.example/jd/79,2026-12-16T06:23:00Z
+jd-83,Fixture signal 83,The university newspaper covered dormitory renovation plans and student club budgets for issue 83.,author-83,https://jobs.example/jd/83,2026-12-16T07:31:00Z
+jd-87,Fixture signal 87,Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 8-3.,author-87,https://jobs.example/jd/87,2026-12-16T08:39:00Z
+jd-91,Fixture signal 91,小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号9-0。,author-91,https://jobs.example/jd/91,2026-12-16T09:47:00Z
+jd-95,Fixture signal 95,Our company needs to build an automated invoice integration for case 95.,author-95,https://jobs.example/jd/95,2026-12-16T10:55:00Z
+jd-99,Fixture signal 99,https://spam.example.com/offer/99,author-99,https://jobs.example/jd/99,2026-12-16T12:03:00Z
+jd-103,Fixture signal 103,"Quarterly planning meeting notes cover office furniture, travel schedules, and the annual picnic for team 103.",author-103,https://jobs.example/jd/103,2026-12-16T13:11:00Z
+jd-107,Fixture signal 107,Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 10-3.,author-107,https://jobs.example/jd/107,2026-12-16T14:19:00Z
+jd-111,Fixture signal 111,小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号11-0。,author-111,https://jobs.example/jd/111,2026-12-16T15:27:00Z
+jd-115,Fixture signal 115,案例 115：我们愿意付费，因为手工对账太耗时。,author-115,https://jobs.example/jd/115,2026-12-16T16:35:00Z
+jd-119,Fixture signal 119,DM me on telegram for free followers and crypto giveaway act now.,author-119,https://jobs.example/jd/119,2026-12-16T17:43:00Z
+jd-123,Fixture signal 123,"The city council published minutes about park benches, bicycle lanes, and tree planting for district 123.",author-123,https://jobs.example/jd/123,2026-12-16T18:51:00Z
+jd-127,Fixture signal 127,Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 12-3.,author-127,https://jobs.example/jd/127,2026-12-16T19:59:00Z
+jd-131,Fixture signal 131,小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号13-0。,author-131,https://jobs.example/jd/131,2026-12-16T21:07:00Z
+jd-135,Fixture signal 135,Who can build a custom reporting dashboard for our team for case 135?,author-135,https://jobs.example/jd/135,2026-12-16T22:15:00Z
+jd-139,Fixture signal 139,加微信领取限时优惠，点击购买立即生效！,author-139,https://jobs.example/jd/139,2026-12-16T23:23:00Z
+jd-143,Fixture signal 143,A hiking group posted trail conditions and weather notes for the mountain route 143.,author-143,https://jobs.example/jd/143,2026-12-17T00:31:00Z
+jd-147,Fixture signal 147,Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 14-3.,author-147,https://jobs.example/jd/147,2026-12-17T01:39:00Z
+jd-151,Fixture signal 151,小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号15-0。,author-151,https://jobs.example/jd/151,2026-12-17T02:47:00Z
+jd-155,Fixture signal 155,We are seeking suppliers for an annual contract and request proposals for case 155.,author-155,https://jobs.example/jd/155,2026-12-17T03:55:00Z
+jd-159,Fixture signal 159,https://spam.example.com/offer/159,author-159,https://jobs.example/jd/159,2026-12-17T05:03:00Z
+jd-163,Fixture signal 163,The local library announced extended weekend hours and a new chess club for visitors 163.,author-163,https://jobs.example/jd/163,2026-12-17T06:11:00Z
+jd-167,Fixture signal 167,Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 16-3.,author-167,https://jobs.example/jd/167,2026-12-17T07:19:00Z
+jd-171,Fixture signal 171,小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号17-0。,author-171,https://jobs.example/jd/171,2026-12-17T08:27:00Z
+jd-175,Fixture signal 175,案例 175：我们公司有 18500 元采购预算，需要购买设备。,author-175,https://jobs.example/jd/175,2026-12-17T09:35:00Z
+jd-179,Fixture signal 179,DM me on telegram for free followers and crypto giveaway act now.,author-179,https://jobs.example/jd/179,2026-12-17T10:43:00Z
+jd-183,Fixture signal 183,The university newspaper covered dormitory renovation plans and student club budgets for issue 183.,author-183,https://jobs.example/jd/183,2026-12-17T11:51:00Z
+jd-187,Fixture signal 187,Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 18-3.,author-187,https://jobs.example/jd/187,2026-12-17T12:59:00Z
+jd-191,Fixture signal 191,小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号19-0。,author-191,https://jobs.example/jd/191,2026-12-17T14:07:00Z
+jd-195,Fixture signal 195,Our company needs to build an automated invoice integration for case 195.,author-195,https://jobs.example/jd/195,2026-12-17T15:15:00Z
+jd-199,Fixture signal 199,加微信领取限时优惠，点击购买立即生效！,author-199,https://jobs.example/jd/199,2026-12-17T16:23:00Z
+jd-203,Fixture signal 203,"Quarterly planning meeting notes cover office furniture, travel schedules, and the annual picnic for team 203.",author-203,https://jobs.example/jd/203,2026-12-17T17:31:00Z
+jd-207,Fixture signal 207,Our clinic spends hours every week handling patient scheduling manually in spreadsheets because the current software has no reminder automation. Record marker 20-3.,author-207,https://jobs.example/jd/207,2026-12-17T18:39:00Z
+jd-211,Fixture signal 211,小型物流团队每天都要手工整理发货记录，现有软件缺少通知功能，工作人员花了大量时间核对表格。 记录编号21-0。,author-211,https://jobs.example/jd/211,2026-12-17T19:47:00Z
+jd-215,Fixture signal 215,We would pay for a tool because this manual process is a real problem in case 215.,author-215,https://jobs.example/jd/215,2026-12-17T20:55:00Z
+jd-219,Fixture signal 219,https://spam.example.com/offer/219,author-219,https://jobs.example/jd/219,2026-12-17T22:03:00Z
+jd-223,Fixture signal 223,"The city council published minutes about park benches, bicycle lanes, and tree planting for district 223.",author-223,https://jobs.example/jd/223,2026-12-17T23:11:00Z
+jd-227,Fixture signal 227,Our accounting staff manually copies invoice totals between two systems every week because the current billing software cannot export a combined report. Record marker 22-3.,author-227,https://jobs.example/jd/227,2026-12-18T00:19:00Z
+jd-231,Fixture signal 231,小型财务团队每周都要手工复制发票金额，现有软件缺少导出功能，工作人员花了大量时间核对表格。 记录编号23-0。,author-231,https://jobs.example/jd/231,2026-12-18T01:27:00Z
+jd-235,Fixture signal 235,案例 235：谁能承接这个数据整理项目？,author-235,https://jobs.example/jd/235,2026-12-18T02:35:00Z
+jd-239,Fixture signal 239,DM me on telegram for free followers and crypto giveaway act now.,author-239,https://jobs.example/jd/239,2026-12-18T03:43:00Z
+jd-243,Fixture signal 243,A hiking group posted trail conditions and weather notes for the mountain route 243.,author-243,https://jobs.example/jd/243,2026-12-18T04:51:00Z
+jd-247,Fixture signal 247,Our retail store manually checks inventory counts every week because the current software does not sync stock across the shop and warehouse. Record marker 24-3.,author-247,https://jobs.example/jd/247,2026-12-18T05:59:00Z
+jd-251,Fixture signal 251,小型诊所每周都要手工整理患者预约信息，现有软件缺少提醒功能，工作人员花了大量时间核对表格。 记录编号25-0。,author-251,https://jobs.example/jd/251,2026-12-18T07:07:00Z
+jd-255,Fixture signal 255,We are seeking suppliers for an annual contract and request proposals for case 255.,author-255,https://jobs.example/jd/255,2026-12-18T08:15:00Z
+jd-259,Fixture signal 259,加微信领取限时优惠，点击购买立即生效！,author-259,https://jobs.example/jd/259,2026-12-18T09:23:00Z
+jd-263,Fixture signal 263,The local library announced extended weekend hours and a new chess club for visitors 263.,author-263,https://jobs.example/jd/263,2026-12-18T10:31:00Z
+jd-267,Fixture signal 267,Our small logistics team tracks every shipment in spreadsheets and manually emails status updates to customers every day because the current software lacks alerts. Record marker 26-3.,author-267,https://jobs.example/jd/267,2026-12-18T11:39:00Z
+jd-271,Fixture signal 271,小型门店每周都要手工汇总库存数据，现有软件缺少同步功能，工作人员花了大量时间核对表格。 记录编号27-0。,author-271,https://jobs.example/jd/271,2026-12-18T12:47:00Z
+jd-275,Fixture signal 275,We have a $28500 budget for procurement of equipment and services under case 275.,author-275,https://jobs.example/jd/275,2026-12-18T13:55:00Z
+jd-279,Fixture signal 279,https://spam.example.com/offer/279,author-279,https://jobs.example/jd/279,2026-12-18T15:03:00Z
+jd-283,Fixture signal 283,The university newspaper covered dormitory renovation plans and student club budgets for issue 283.,author-283,https://jobs.example/jd/283,2026-12-18T16:11:00Z
+jd-287,Fixture signal 287,Our support team manually sorts incoming tickets into spreadsheets every day because the current software has no routing rules for small requests. Record marker 28-3.,author-287,https://jobs.example/jd/287,2026-12-18T17:19:00Z
+jd-291,Fixture signal 291,小型客服团队每天都要手工分类客户问题，现有软件缺少分派功能，工作人员花了大量时间核对表格。 记录编号29-0。,author-291,https://jobs.example/jd/291,2026-12-18T18:27:00Z
+jd-295,Fixture signal 295,案例 295：我们公司需要开发一套自动报表系统。,author-295,https://jobs.example/jd/295,2026-12-18T19:35:00Z
+jd-299,Fixture signal 299,DM me on telegram for free followers and crypto giveaway act now.,author-299,https://jobs.example/jd/299,2026-12-18T20:43:00Z

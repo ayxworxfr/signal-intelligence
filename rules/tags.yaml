@@ -1,0 +1,91 @@
+version: tags-v1
+rules:
+  - id: pain_en
+    lang: en
+    pattern: '\b(pain|painful|frustrat(?:ed|ing|ion)|struggl(?:e|ing)|nightmare|hate|annoying|broken|waste of time|too slow|manual(?:ly)?|tedious)\b'
+    tag: pain_signal
+  - id: pain_zh
+    lang: zh
+    pattern: '(痛点|麻烦|头疼|折腾|崩溃|太慢|手工|重复劳动|很累|受不了|难受|难用|出错|浪费时间)'
+    tag: pain_signal
+
+  - id: spending_en
+    lang: en
+    pattern: '\b(spend(?:ing)?|spent|pay(?:ing|s)?|paid|cost(?:s|ing)?|subscription|invoice|billed)\b[^.\n]{0,60}(?:[$€£¥]\s?\d|\d+\s?(?:usd|dollars?|eur|gbp|rmb|cny|元|美元))'
+    tag: spending_signal
+  - id: spending_zh
+    lang: zh
+    pattern: '(花费|花|支出|付费|付款|付了|成本|订阅|账单)[^。！？\n]{0,30}(\d|[$€£¥]|元|美元|万)'
+    tag: spending_signal
+
+  - id: purchase_intent_en
+    lang: en
+    pattern: '\b(would|happy to|willing to|ready to|looking to|want to|need to)\s+(pay|buy|purchase|subscribe|hire)\b|\b(would pay|will pay|willing to pay)\b'
+    tag: purchase_intent
+  - id: purchase_intent_zh
+    lang: zh
+    pattern: '(愿意付费|愿意付钱|愿意买|想买|准备采购|需要采购|求购|打算购买|可以付费)'
+    tag: purchase_intent
+
+  - id: supplier_seeking_en
+    lang: en
+    pattern: '\b(looking for|need|seeking|anyone know)\b[^.\n]{0,40}\b(vendor|supplier|contractor|freelancer|agency|service provider|consultant)\b|\b(who can|can anyone)\b[^.\n]{0,30}\b(build|take on|handle|deliver)\b'
+    tag: supplier_seeking
+  - id: supplier_seeking_zh
+    lang: zh
+    pattern: '(求推荐|谁能|有没有|寻找|需要)[^。！？\n]{0,20}(外包|承接|服务商|供应商|厂家|团队|顾问)'
+    tag: supplier_seeking
+
+  - id: budget_en
+    lang: en
+    pattern: '\b(budget|budgeted|allocated)\b[^.\n]{0,40}(?:[$€£¥]\s?\d|\d+\s?(?:usd|dollars?|eur|gbp|rmb|cny|元|美元))|(?:[$€£¥]\s?\d|\d+\s?(?:usd|dollars?|eur|gbp|rmb|cny|元|美元))[^.\n]{0,30}\bbudget\b'
+    tag: budget_evidence
+  - id: budget_zh
+    lang: zh
+    pattern: '(预算|拨款|经费)[^。！？\n]{0,20}(\d|[$€£¥]|元|万|美元)|(\d|[$€£¥])[^。！？\n]{0,10}(预算|经费)'
+    tag: budget_evidence
+
+  - id: workaround_en
+    lang: en
+    pattern: '\b(workaround|work around|hack(?:ing)? together|spreadsheet|google sheets|manually copy|do it by hand|currently using a script|zapier|excel)\b'
+    tag: workaround_signal
+  - id: workaround_zh
+    lang: zh
+    pattern: '(临时方案|土办法|变通|手工整理|手动复制|用表格|excel|脚本凑合|先用着)'
+    tag: workaround_signal
+
+  - id: recurring_en
+    lang: en
+    pattern: '\b(every (?:day|week|month)|daily|weekly|monthly|recurring|repeatedly|over and over|each time|again and again)\b'
+    tag: recurring_signal
+  - id: recurring_zh
+    lang: zh
+    pattern: '(每天|每周|每月|每周都|每次都|反复|经常|总是|一直要|重复)'
+    tag: recurring_signal
+
+  - id: buyer_en
+    lang: en
+    pattern: '\b(we are|our team|our company|as a|for (?:our|my) (?:team|company|shop|store|agency)|small business|startup|freelancer|enterprise|restaurant|school|clinic)\b|in my (?:team|company|store)'
+    tag: buyer_identifiable
+  - id: buyer_zh
+    lang: zh
+    pattern: '(我们公司|我们团队|我司|本店|我们店|小型企业|创业公司|工作室|门店|工厂|诊所|学校|负责采购|作为)'
+    tag: buyer_identifiable
+
+  - id: urgency_en
+    lang: en
+    pattern: '\b(urgent|asap|as soon as possible|right now|immediately|deadline|by tomorrow|by next week|running out of time)\b'
+    tag: urgency_signal
+  - id: urgency_zh
+    lang: zh
+    pattern: '(紧急|尽快|马上|立即|赶不上|截止|本周内|明天之前|等不及)'
+    tag: urgency_signal
+
+  - id: alternative_en
+    lang: en
+    pattern: '\b(alternative to|alternatives?|switch from|replacement for|instead of|competing with|better than|move away from)\b'
+    tag: alternative_signal
+  - id: alternative_zh
+    lang: zh
+    pattern: '(替代|取代|换个|迁移|不用|换成|竞品)'
+    tag: alternative_signal

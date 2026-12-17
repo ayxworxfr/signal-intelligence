@@ -1,0 +1,64 @@
+version: routing-v1
+rules:
+  - id: fast_money_procurement_en
+    kind: money_procurement
+    lang: en
+    patterns:
+      - '(?i)(?:[$€£¥]\s?\d[\d,.]*|\b\d[\d,.]*\s?(?:usd|dollars?|eur|gbp|rmb|cny)\b)'
+      - '(?i)\b(procure\w*|purchase\w*|buy\w*|budget|quote|tender|rfp|rfq|vendor|supplier|invoice|cost)\b'
+  - id: fast_money_procurement_zh
+    kind: money_procurement
+    lang: zh
+    patterns:
+      - '(?:[$€£¥]\s?\d[\d,.]*|\d[\d,.]*\s?(?:元|万元|美元|人民币|万美元))'
+      - '(采购|购买|报价|招标|预算|供应商|询价|合同|付款|费用|成本)'
+
+  - id: fast_supplier_tender_en
+    kind: supplier_tender
+    lang: en
+    patterns:
+      - '(?i)\b(seeking|looking for|request for|call for|invite|accepting)\b'
+      - '(?i)\b(suppliers?|vendors?|contractors?|proposals?|bids?|tenders?|quotes?|partners?)\b'
+  - id: fast_supplier_tender_zh
+    kind: supplier_tender
+    lang: zh
+    patterns:
+      - '(征集|招标|询价|招募|寻找|公开选聘)'
+      - '(供应商|服务商|承包商|投标|报价|合作伙伴)'
+
+  - id: fast_who_can_en
+    kind: who_can
+    lang: en
+    patterns:
+      - '(?i)\b(who can|anyone who can|can anyone|looking for someone who can|need someone to)\b'
+  - id: fast_who_can_zh
+    kind: who_can
+    lang: zh
+    patterns:
+      - '(谁能|谁能做|谁能承接|有没有人能做|找人做|谁能帮忙|求人)'
+
+  - id: fast_will_pay_en
+    kind: will_pay
+    lang: en
+    patterns:
+      - '(?i)\b(would|will|happy to|willing to)\b[^.\n]{0,25}\bpay\b'
+      - '(?i)\b(problem|issue|struggle|manual|waste|pain|need|spend|hours)\b'
+  - id: fast_will_pay_zh
+    kind: will_pay
+    lang: zh
+    patterns:
+      - '(愿意付费|愿意付钱|可以付费|愿意购买|预算充足)'
+      - '(问题|麻烦|手工|重复|耗时|效率|痛点|需要)'
+
+  - id: fast_buyer_deliverable_en
+    kind: buyer_deliverable
+    lang: en
+    patterns:
+      - '(?i)\b(we are|our team|our company|we need|looking for|hiring)\b'
+      - '(?i)\b(build|deliver|provide|create|implement|integrate|migrate|report|dashboard|automation|service|solution)\b'
+  - id: fast_buyer_deliverable_zh
+    kind: buyer_deliverable
+    lang: zh
+    patterns:
+      - '(我们|我司|本公司|需要|寻找)'
+      - '(交付|开发|搭建|实现|集成|迁移|报表|看板|自动化|服务|方案|系统)'
