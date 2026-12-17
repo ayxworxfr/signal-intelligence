@@ -28,6 +28,7 @@ Main variables:
 
 - `SIE_DB_PATH` (default `data/sie.db`)
 - `SIE_BACKUP_DIR` (default `backup`)
+- `SIE_MIGRATIONS_DIR` (optional override for the SQL migrations directory)
 - `DEEPSEEK_API_KEY`, `SIE_MODEL_NAME`, `SIE_MODEL_BASE_URL`
 - `SIE_INPUT_PRICE_PER_MTOK`, `SIE_OUTPUT_PRICE_PER_MTOK`
 - `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`
@@ -80,6 +81,46 @@ The 17 business tables follow `docs/SIE-方案设计.md` with one naming adjustm
 ```
 
 Tests use temporary SQLite databases, `httpx.MockTransport`, a deterministic fake gateway, and an injected clock. They do not access the network or need real credentials.
+
+## Make targets
+
+```bash
+make install        # create .venv and install editable package with dev dependencies
+make test           # run pytest
+make lint           # compile-check src and tests
+make migrate        # apply SQL migrations
+make run            # run the resident worker (alias: make worker)
+make docker         # build signal-intelligence:dev
+make docker-run     # build and start the worker container using .env
+make docker-logs    # follow container logs
+make docker-stop    # stop the container
+make clean          # remove build artifacts and Python caches
+```
+
+`make` with no target runs `test` and `build`. `POLL`, `IMAGE`, `CONTAINER`, `PYPI_INDEX_URL` and `DEBIAN_MIRROR` can be overridden on the command line.
+
+## Docker
+
+```bash
+cp .env.example .env   # fill in secrets
+make docker            # or: docker compose build
+make docker-run        # or: docker compose up -d
+```
+
+The image runs `sie worker --poll 30`, applies pending migrations on startup, and stores `/data` (SQLite database) and `/backup` in the named volumes `sie-data` and `sie-backup`. Because `.env.example` uses host-relative paths, override the paths for one-off containers (as `make docker-run` and Compose do):
+
+```bash
+docker run --rm --env-file .env \
+  -e SIE_DB_PATH=/data/sie.db -e SIE_BACKUP_DIR=/backup \
+  -v sie-data:/data -v sie-backup:/backup \
+  signal-intelligence:dev report weekly
+```
+
+Set `SIE_AUTO_MIGRATE=0` to skip startup migration handling. The image exposes no HTTP port; use the CLI inside the container or browse a SQLite copy with Datasette (below).
+
+## CI
+
+`.github/workflows/ci.yml` runs source compilation, the full pytest suite, a Docker image build, and image smoke tests (`--version` and `db migrate`) on pushes to `main` and pull requests.
 
 ## Datasette
 

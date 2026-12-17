@@ -1,0 +1,27 @@
+services:
+  sie:
+    image: ${SIE_IMAGE:-ghcr.io/ayxworxfr/signal-intelligence:latest}
+    build:
+      context: .
+      args:
+        VERSION: ${SIE_VERSION:-dev}
+        COMMIT: ${SIE_COMMIT:-none}
+        DATE: ${SIE_BUILD_DATE:-unknown}
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-mirrors.tencent.com}
+        PIP_INDEX_URL: ${PYPI_INDEX_URL:-https://pypi.org/simple}
+    env_file:
+      - .env
+    environment:
+      SIE_DB_PATH: /data/sie.db
+      SIE_BACKUP_DIR: /backup
+    command: ["worker", "--poll", "30"]
+    volumes:
+      - sie-data:/data
+      - sie-backup:/backup
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  sie-data:
+  sie-backup:

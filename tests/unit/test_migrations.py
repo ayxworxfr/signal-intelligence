@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from sie import migrations as migrations_module
 from sie.db import connect
 from sie.errors import ConfigError, MigrationError
 from sie.migrations import apply_migrations, split_sql_statements
@@ -88,3 +89,26 @@ def test_split_trigger_statement():
     statements = split_sql_statements(sql)
     assert len(statements) == 2
     assert "CREATE TRIGGER" in statements[1]
+
+
+def test_migrations_resolve_directory_from_env_or_cwd(tmp_path, monkeypatch):
+    migrations_dir = tmp_path / "migrations"
+    migrations_dir.mkdir()
+    (migrations_dir / "001_ok.sql").write_text(
+        "CREATE TABLE t1 (id INTEGER PRIMARY KEY);", encoding="utf-8"
+    )
+    monkeypatch.setattr(migrations_module, "DEFAULT_MIGRATIONS_DIR", tmp_path / "missing")
+    monkeypatch.delenv("SIE_MIGRATIONS_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    cwd_report = apply_migrations(tmp_path / "cwd.db")
+    assert cwd_report.applied == ["001_ok.sql"]
+
+    other_dir = tmp_path / "other" / "migrations"
+    other_dir.mkdir(parents=True)
+    (other_dir / "001_ok.sql").write_text(
+        "CREATE TABLE t2 (id INTEGER PRIMARY KEY);", encoding="utf-8"
+    )
+    monkeypatch.setenv("SIE_MIGRATIONS_DIR", str(other_dir))
+    env_report = apply_migrations(tmp_path / "env.db")
+    assert env_report.applied == ["001_ok.sql"]

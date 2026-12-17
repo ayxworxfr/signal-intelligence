@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -12,6 +13,18 @@ from .db import connect
 from .errors import ConfigError, MigrationError
 
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
+
+
+def _default_migrations_dir() -> Path:
+    override = os.environ.get("SIE_MIGRATIONS_DIR")
+    if override:
+        return Path(override).expanduser()
+    if DEFAULT_MIGRATIONS_DIR.is_dir():
+        return DEFAULT_MIGRATIONS_DIR
+    cwd_candidate = Path.cwd() / "migrations"
+    if cwd_candidate.is_dir():
+        return cwd_candidate
+    return DEFAULT_MIGRATIONS_DIR
 
 
 @dataclass
@@ -77,7 +90,7 @@ def pending_migrations(
     migrations_dir: Path | None = None,
     applied: dict[str, str] | None = None,
 ) -> list[Path]:
-    directory = migrations_dir or DEFAULT_MIGRATIONS_DIR
+    directory = Path(migrations_dir) if migrations_dir else _default_migrations_dir()
     files = _migration_files(directory)
     applied = applied or {}
     pending: list[Path] = []
@@ -93,7 +106,7 @@ def pending_migrations(
 
 def apply_migrations_to_connection(conn: sqlite3.Connection, migrations_dir: Path | str | None = None) -> None:
     """Apply all migrations directly to an existing connection (used for in-memory dry runs)."""
-    directory = Path(migrations_dir) if migrations_dir else DEFAULT_MIGRATIONS_DIR
+    directory = Path(migrations_dir) if migrations_dir else _default_migrations_dir()
     for path in _migration_files(directory):
         for statement in split_sql_statements(path.read_text(encoding="utf-8")):
             if statement.lstrip().upper().startswith("PRAGMA"):
@@ -108,7 +121,7 @@ def apply_migrations(
     dry_run: bool = False,
     target: str | None = None,
 ) -> MigrationReport:
-    directory = Path(migrations_dir) if migrations_dir else DEFAULT_MIGRATIONS_DIR
+    directory = Path(migrations_dir) if migrations_dir else _default_migrations_dir()
     files = _migration_files(directory)
     if target:
         if target not in {p.name for p in files}:
