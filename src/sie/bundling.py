@@ -173,6 +173,12 @@ def _create_bundle_and_job(
     with transaction(conn):
         if supersede_ids:
             stats.superseded += bundles_repo.supersede_bundles(conn, supersede_ids)
+            jobs_repo.cancel_pending_for_bundles(
+                conn,
+                supersede_ids,
+                finished_at=clock.now_iso(),
+                reason="bundle_superseded",
+            )
         bundle_id = bundles_repo.insert_bundle(
             conn,
             bundle_key=bundle_key,
@@ -379,9 +385,9 @@ def build_bundles(
             continue
         union(a, b)
 
-    # Category-bucketed same-page clustering: multiple reviews/signals pointing to
-    # the same source URL (for example, reviews of one App Store app) belong to
-    # the same product context even when their wording is short and dissimilar.
+    # Same-page review clustering: all reviews of one product page (for example,
+    # reviews of one App Store app) belong to the same product context even when
+    # they are short, hit different category buckets, and are textually dissimilar.
     by_url: dict[str, list[int]] = {}
     for sid, rec in relevant.items():
         if str(rec.get("content_type") or "") != "review":
@@ -392,18 +398,10 @@ def build_bundles(
     for member_ids in by_url.values():
         if len(member_ids) < 2:
             continue
-        for index, sid_a in enumerate(sorted(member_ids)):
-            rec_a = relevant[sid_a]
-            cats_a = set(rec_a.get("categories") or [])
-            ta = _parse_ts(_member_time(rec_a))
-            for sid_b in sorted(member_ids)[index + 1 :]:
-                rec_b = relevant[sid_b]
-                if not (cats_a & set(rec_b.get("categories") or [])):
-                    continue
-                tb = _parse_ts(_member_time(rec_b))
-                if ta is not None and tb is not None and abs((ta - tb).total_seconds()) > window_days * 86400:
-                    continue
-                union(sid_a, sid_b)
+        ordered_ids = sorted(member_ids)
+        anchor = ordered_ids[0]
+        for sid in ordered_ids[1:]:
+            union(anchor, sid)
 
     groups: dict[int, list[int]] = {}
     for sid in sorted(relevant):

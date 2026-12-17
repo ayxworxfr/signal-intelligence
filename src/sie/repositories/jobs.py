@@ -186,6 +186,31 @@ def fail_job(
         )
 
 
+def cancel_pending_for_bundles(
+    conn: sqlite3.Connection,
+    bundle_ids: list[int],
+    *,
+    finished_at: str,
+    reason: str,
+) -> int:
+    ids = sorted({int(bid) for bid in bundle_ids})
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    with transaction(conn):
+        cur = conn.execute(
+            f"""
+            UPDATE analysis_jobs
+            SET status = 'cancelled', finished_at = ?, lease_owner = NULL,
+                lease_expires_at = NULL, heartbeat_at = NULL, last_error = ?
+            WHERE bundle_id IN ({placeholders})
+              AND status IN ('pending', 'failed')
+            """,
+            (finished_at, reason, *ids),
+        )
+        return int(cur.rowcount or 0)
+
+
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, Any] | None:
     row = conn.execute("SELECT * FROM analysis_jobs WHERE id = ?", (job_id,)).fetchone()
     return dict(row) if row else None

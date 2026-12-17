@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +27,15 @@ VALID_STATUSES = (
     "paused",
     "rejected",
     "stale",
+    "merged",
+)
+TERMINAL_STATUSES = ("rejected", "stale", "merged")
+MERGE_TITLE_SIMILARITY = 0.14
+MERGE_PAIN_TERMS = (
+    "仅退款", "退款", "保证金", "扣款", "罚款", "客服", "工单", "卡顿", "白屏",
+    "语音", "深色模式", "适老化", "批量", "导出", "适销", "申诉", "举证", "取证",
+    "绑卡", "绑定", "就诊卡", "订单", "发货", "招聘", "提醒", "消息", "登录",
+    "封号", "支付", "结算", "对账", "开票", "库存", "权限", "审核", "风控",
 )
 EVENT_TYPES = ("status_change", "interview", "quote", "pilot", "payment", "note")
 EVENT_V_MAP = {"interview": "V1", "quote": "V2", "pilot": "V3", "payment": "V4"}
@@ -68,17 +78,84 @@ def _aggregate_tags(conn, signal_ids: list[int]) -> dict[str, str]:
     return result
 
 
-def _find_similar_opportunity(conn, statement: str, threshold: float = SIMILARITY_THRESHOLD) -> dict[str, Any] | None:
+def _buyer_buckets(text: str) -> set[str]:
+    buckets: set[str] = set()
+    if re.search(r"商家|商户|卖家|店主|merchant|seller|vendor", text, re.I):
+        buckets.add("merchant")
+    if re.search(r"患者|病人|就医|挂号|问诊|patient", text, re.I):
+        buckets.add("patient")
+    if re.search(r"求职|招聘|蓝领|job seeker|candidate", text, re.I):
+        buckets.add("job_seeker")
+    if re.search(r"客服团队|客服管理者|support team|customer service team", text, re.I):
+        buckets.add("support_team")
+    if re.search(r"开发者|developer|程序员", text, re.I):
+        buckets.add("developer")
+    return buckets
+
+
+def _opportunity_text(opp: dict[str, Any], *, include_summary: bool = True) -> str:
+    segments = " ".join(str(s) for s in (opp.get("buyer_segments") or []))
+    parts = [
+        str(opp.get("title") or ""),
+        str(opp.get("hypothesis") or ""),
+        str(opp.get("problem_statement") or ""),
+        segments,
+    ]
+    if include_summary:
+        parts.append(str(opp.get("summary") or ""))
+    return " ".join(parts)
+
+
+def _pain_terms(opp: dict[str, Any]) -> set[str]:
+    text = _opportunity_text(opp, include_summary=True)
+    return {term for term in MERGE_PAIN_TERMS if term in text}
+
+
+def is_duplicate_opportunity(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Conservative secondary-merge predicate for two opportunity records.
+
+    Requires the same buyer class, at least one shared pain phrase, and similar
+    opportunity titles. Title similarity keeps generic terms like "客服" from
+    collapsing unrelated product hypotheses.
+    """
+    buckets_a = _buyer_buckets(_opportunity_text(a, include_summary=False))
+    buckets_b = _buyer_buckets(_opportunity_text(b, include_summary=False))
+    if not buckets_a or not buckets_b or not (buckets_a & buckets_b):
+        return False
+    if not (_pain_terms(a) & _pain_terms(b)):
+        return False
+    title_a = str(a.get("title") or "")
+    title_b = str(b.get("title") or "")
+    return similarity(title_a, title_b) >= MERGE_TITLE_SIMILARITY
+
+
+def _find_similar_opportunity(
+    conn,
+    statement: str,
+    threshold: float = SIMILARITY_THRESHOLD,
+    *,
+    buyer_segments: list[str] | None = None,
+    summary: str = "",
+) -> dict[str, Any] | None:
     best: dict[str, Any] | None = None
     best_score = 0.0
+    candidate = {
+        "title": statement,
+        "hypothesis": statement,
+        "problem_statement": statement,
+        "buyer_segments": list(buyer_segments or []),
+        "summary": summary,
+    }
     for existing in opp_repo.list_opportunities(conn):
-        problem = existing.get("problem_statement")
-        if not problem:
+        if existing.get("status") in TERMINAL_STATUSES:
             continue
-        score = similarity(statement, problem)
+        problem = existing.get("problem_statement")
+        score = similarity(statement, problem) if problem else 0.0
         if score >= threshold and score > best_score:
             best = existing
             best_score = score
+        elif is_duplicate_opportunity(candidate, existing):
+            return existing
     return best
 
 
@@ -125,7 +202,12 @@ def match_analysis_to_opportunities(
         key = opportunity_key(statement)
         existing = opp_repo.get_by_key(conn, key)
         if existing is None:
-            existing = _find_similar_opportunity(conn, normalized_statement)
+            existing = _find_similar_opportunity(
+                conn,
+                normalized_statement,
+                buyer_segments=buyer_segments,
+                summary=str(output.get("finding_summary") or ""),
+            )
         if existing is None:
             created_id = opp_repo.insert_opportunity(
                 conn,
@@ -182,6 +264,8 @@ def match_analysis_to_opportunities(
         )
         if opp_id not in matched_ids:
             matched_ids.append(opp_id)
+    if matched_ids:
+        merge_duplicate_opportunities(conn, clock=clock)
     return matched_ids
 
 
@@ -286,6 +370,123 @@ def add_opportunity_event(
         amount_currency=currency,
         dry_run=dry_run,
     )
+
+
+@dataclass
+class MergeResult:
+    into_id: int
+    merged_ids: list[int]
+    dry_run: bool = False
+
+
+def merge_opportunities(
+    conn,
+    *,
+    into_id: int,
+    ids: list[int],
+    clock: Clock,
+    dry_run: bool = False,
+) -> MergeResult:
+    into_id = int(into_id)
+    loser_ids = sorted({int(opportunity_id) for opportunity_id in ids if int(opportunity_id) != into_id})
+    if not loser_ids:
+        raise ConfigError("at least one distinct opportunity id is required to merge")
+    all_ids = [into_id, *loser_ids]
+    placeholders = ",".join("?" for _ in all_ids)
+    rows = conn.execute(
+        f"SELECT id, status FROM opportunities WHERE id IN ({placeholders})",
+        tuple(all_ids),
+    ).fetchall()
+    found = {int(row["id"]): str(row["status"]) for row in rows}
+    missing = [opportunity_id for opportunity_id in all_ids if opportunity_id not in found]
+    if missing:
+        raise BusinessError("opportunity not found: " + ", ".join(str(i) for i in missing))
+    if found[into_id] in TERMINAL_STATUSES:
+        raise BusinessError(f"target opportunity is not mergeable: {into_id}")
+    now = clock.now_iso()
+    if not dry_run:
+        winner = opp_repo.get_opportunity(conn, into_id) or {}
+        merged_segments = list(winner.get("buyer_segments") or [])
+        for loser_id in loser_ids:
+            loser = opp_repo.get_opportunity(conn, loser_id) or {}
+            opp_repo.copy_signal_links(
+                conn,
+                from_opportunity_id=loser_id,
+                to_opportunity_id=into_id,
+            )
+            for segment in loser.get("buyer_segments") or []:
+                if segment not in merged_segments:
+                    merged_segments.append(segment)
+            opp_repo.mark_merged(
+                conn,
+                loser_id,
+                parent_id=into_id,
+                update_time=now,
+            )
+        if merged_segments != list(winner.get("buyer_segments") or []):
+            opp_repo.update_opportunity_score(
+                conn,
+                into_id,
+                opportunity_score=int(winner.get("opportunity_score") or 0),
+                scored_dims=int(winner.get("scored_dims") or 0),
+                score_version=winner.get("score_version") or SCORE_VERSION,
+                update_time=now,
+                summary=str(winner.get("summary") or ""),
+                buyer_segments=merged_segments,
+            )
+    return MergeResult(into_id=into_id, merged_ids=loser_ids, dry_run=dry_run)
+
+
+def merge_duplicate_opportunities(
+    conn,
+    *,
+    clock: Clock,
+    dry_run: bool = False,
+) -> list[MergeResult]:
+    """Merge duplicate active opportunities, keeping the highest-scoring record."""
+    active = [
+        opp
+        for opp in opp_repo.list_opportunities(conn)
+        if opp.get("status") not in TERMINAL_STATUSES
+    ]
+    if len(active) < 2:
+        return []
+    signal_counts = {
+        int(opp["id"]): len(opp_repo.signal_ids_for_opportunity(conn, int(opp["id"])))
+        for opp in active
+    }
+    active.sort(
+        key=lambda opp: (
+            -int(opp.get("opportunity_score") or 0),
+            -signal_counts[int(opp["id"])],
+            int(opp["id"]),
+        )
+    )
+    assigned: set[int] = set()
+    results: list[MergeResult] = []
+    for index, winner in enumerate(active):
+        winner_id = int(winner["id"])
+        if winner_id in assigned:
+            continue
+        losers = [
+            int(candidate["id"])
+            for candidate in active[index + 1 :]
+            if int(candidate["id"]) not in assigned
+            and is_duplicate_opportunity(winner, candidate)
+        ]
+        if not losers:
+            continue
+        result = merge_opportunities(
+            conn,
+            into_id=winner_id,
+            ids=losers,
+            clock=clock,
+            dry_run=dry_run,
+        )
+        results.append(result)
+        assigned.add(winner_id)
+        assigned.update(losers)
+    return results
 
 
 @dataclass

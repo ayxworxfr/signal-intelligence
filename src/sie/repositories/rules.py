@@ -160,6 +160,9 @@ def accepted_signals_with_rules(conn: sqlite3.Connection) -> list[dict[str, Any]
           AND p.id = (
             SELECT MAX(p2.id) FROM processing_results p2 WHERE p2.signal_id = n.id
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM excluded_signals ex WHERE ex.signal_id = n.id
+          )
         ORDER BY n.id
         """
     ).fetchall()

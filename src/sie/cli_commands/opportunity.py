@@ -7,7 +7,13 @@ import json
 from ..clock import Clock
 from ..db import connect_for_command
 from ..errors import ConfigError
-from ..opportunities.service import add_opportunity_event, get_opportunity_detail, reject_opportunities
+from ..opportunities.service import (
+    add_opportunity_event,
+    get_opportunity_detail,
+    merge_duplicate_opportunities,
+    merge_opportunities,
+    reject_opportunities,
+)
 from ..repositories import opportunities as opp_repo
 
 
@@ -38,6 +44,31 @@ def handle_opportunity(args, settings, clock: Clock) -> int:
             result = reject_opportunities(
                 conn,
                 opportunity_ids=ids,
+                clock=clock,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(result.__dict__, ensure_ascii=False))
+            return 0
+        if action == "merge":
+            if args.auto:
+                results = merge_duplicate_opportunities(
+                    conn,
+                    clock=clock,
+                    dry_run=args.dry_run,
+                )
+                print(json.dumps([item.__dict__ for item in results], ensure_ascii=False))
+                return 0
+            if args.into is None:
+                raise ConfigError("--into is required (or use --auto)")
+            raw_ids = str(getattr(args, "ids", "") or "")
+            try:
+                ids = [int(part.strip()) for part in raw_ids.split(",") if part.strip()]
+            except ValueError as exc:
+                raise ConfigError("--ids must be comma-separated integers") from exc
+            result = merge_opportunities(
+                conn,
+                into_id=args.into,
+                ids=ids,
                 clock=clock,
                 dry_run=args.dry_run,
             )

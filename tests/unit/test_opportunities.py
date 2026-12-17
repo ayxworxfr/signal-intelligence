@@ -13,6 +13,8 @@ from sie.opportunities.service import (
     add_opportunity_event,
     get_opportunity_detail,
     match_analysis_to_opportunities,
+    merge_duplicate_opportunities,
+    merge_opportunities,
     normalize_problem_statement,
     opportunity_key,
 )
@@ -180,3 +182,79 @@ def test_event_validation_errors(conn, clock, settings):
     with pytest.raises(BusinessError):
         add_opportunity_event(conn, clock=clock, opportunity_id=opp_id, event_type="status_change", to_status="pilot")
     assert opp_repo.list_events(conn, opp_id) == []
+
+
+def test_opportunity_secondary_merge_keeps_highest_score_and_sets_parent(conn, clock):
+    first_id = opp_repo.insert_opportunity(
+        conn,
+        opp_key=opportunity_key("面向平台商家的售后纠纷举证与申诉辅助工具"),
+        title="面向平台商家的售后纠纷举证与申诉辅助工具",
+        summary="商家售后纠纷需要申诉",
+        problem_statement="面向平台商家的售后纠纷举证与申诉辅助工具",
+        buyer_segments=["平台中小商家"],
+        hypothesis="面向平台商家的售后纠纷举证与申诉辅助工具",
+        opportunity_score=65,
+        scored_dims=3,
+        score_version="opp-v1",
+        status="candidate",
+        v_grade="V0",
+        first_seen_at=clock.now_iso(),
+        last_evidence_at=clock.now_iso(),
+        create_time=clock.now_iso(),
+        update_time=clock.now_iso(),
+    )
+    second_id = opp_repo.insert_opportunity(
+        conn,
+        opp_key=opportunity_key("面向外卖平台商家的订单争议取证与申诉辅助工具"),
+        title="面向外卖平台商家的订单争议取证与申诉辅助工具",
+        summary="外卖商家订单争议需要取证申诉",
+        problem_statement="面向外卖平台商家的订单争议取证与申诉辅助工具",
+        buyer_segments=["美团外卖平台入驻商家"],
+        hypothesis="面向外卖平台商家的订单争议取证与申诉辅助工具",
+        opportunity_score=70,
+        scored_dims=4,
+        score_version="opp-v1",
+        status="candidate",
+        v_grade="V0",
+        first_seen_at=clock.now_iso(),
+        last_evidence_at=clock.now_iso(),
+        create_time=clock.now_iso(),
+        update_time=clock.now_iso(),
+    )
+    distinct_id = opp_repo.insert_opportunity(
+        conn,
+        opp_key=opportunity_key("商家客服绩效看板与当天聊天记录"),
+        title="商家客服绩效看板与当天聊天记录",
+        summary="商家客服团队绩效",
+        problem_statement="商家客服绩效看板与当天聊天记录",
+        buyer_segments=["平台中小商家"],
+        hypothesis="商家客服绩效看板与当天聊天记录",
+        opportunity_score=60,
+        scored_dims=3,
+        score_version="opp-v1",
+        status="candidate",
+        v_grade="V0",
+        first_seen_at=clock.now_iso(),
+        last_evidence_at=clock.now_iso(),
+        create_time=clock.now_iso(),
+        update_time=clock.now_iso(),
+    )
+    dry = merge_duplicate_opportunities(conn, clock=clock, dry_run=True)
+    assert len(dry) == 1 and dry[0].into_id == second_id and dry[0].merged_ids == [first_id]
+    assert opp_repo.get_opportunity(conn, first_id)["status"] == "candidate"
+
+    results = merge_duplicate_opportunities(conn, clock=clock)
+    assert len(results) == 1
+    assert results[0].into_id == second_id
+    assert results[0].merged_ids == [first_id]
+    merged = opp_repo.get_opportunity(conn, first_id)
+    assert merged["status"] == "merged"
+    assert merged["parent_id"] == second_id
+    assert opp_repo.get_opportunity(conn, second_id)["status"] == "candidate"
+    assert opp_repo.get_opportunity(conn, distinct_id)["status"] == "candidate"
+
+    # Explicit merge validates missing ids and is a no-op under dry-run.
+    with pytest.raises(BusinessError):
+        merge_opportunities(conn, into_id=second_id, ids=[9999], clock=clock)
+    with pytest.raises(ConfigError):
+        merge_opportunities(conn, into_id=second_id, ids=[second_id], clock=clock)

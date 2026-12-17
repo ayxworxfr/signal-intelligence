@@ -15,6 +15,7 @@ from sie.repositories import bundles as bundles_repo
 from sie.repositories import feedback as feedback_repo
 from sie.repositories import jobs as jobs_repo
 from sie.repositories import relations as relations_repo
+from sie.repositories import rules as rules_repo
 from sie.repositories import signals as signals_repo
 from sie.routing import load_routing_rules, match_fast_track
 from sie.reporting.health import check_health
@@ -338,3 +339,83 @@ def test_build_caps_pending_jobs_and_marks_excess_backlog(conn, clock, settings,
         )
     report = check_health(conn, clock)
     assert "old_pending_jobs" not in {issue.code for issue in report.issues}
+
+
+def _insert_review(conn, clock, source_id, *, external_id, body, author, url):
+    import hashlib
+    import json as _json
+
+    from sie.repositories import sources as sources_repo
+
+    payload = {
+        "external_id": external_id,
+        "title": "review",
+        "body": body,
+        "author_name": author,
+        "published_at": "2026-12-17T10:00:00Z",
+        "source_url": url,
+        "content_type": "review",
+    }
+    payload_json = _json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    sources_repo.insert_raw_signal(
+        conn,
+        {
+            "source_id": source_id,
+            "external_id": external_id,
+            "url": url,
+            "published_at": "2026-12-17T10:00:00Z",
+            "fetched_at": clock.now_iso(),
+            "http_status": 200,
+            "content_hash": hashlib.sha256(payload_json.encode()).hexdigest(),
+            "payload_json": payload_json,
+        },
+    )
+
+
+def test_review_clusters_group_same_page_across_categories_and_skip_excluded(conn, clock, settings):
+    source = make_source(conn, clock, key="appstore_cn", kind="feed", display_name="App Store")
+    url = "https://itunes.apple.com/cn/review?id=999000111&type=Purple%20Software"
+    _insert_review(
+        conn,
+        clock,
+        source["id"],
+        external_id="r1",
+        body="商家背锅，买家退款不退货，还要赔货款物流，扣虚假物流费。",
+        author="alice",
+        url=url,
+    )
+    _insert_review(
+        conn,
+        clock,
+        source["id"],
+        external_id="r2",
+        body="垃圾平台纵容无理由退款，还乱扣钱，商家申诉无门。",
+        author="bob",
+        url=url,
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    rows = conn.execute(
+        """
+        SELECT p.signal_id, p.filter_status, p.category_json
+        FROM processing_results p ORDER BY p.signal_id
+        """
+    ).fetchall()
+    assert len(rows) == 2
+    assert all(row["filter_status"] == "accepted" for row in rows)
+    assert rows[0]["category_json"] != rows[1]["category_json"]
+
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.clusters_created == 1
+    clusters = [b for b in bundles_repo.list_bundles(conn) if b["bundle_type"] == "cluster"]
+    assert len(clusters) == 1
+    assert len(bundles_repo.get_members(conn, clusters[0]["id"])) == 2
+
+    # Excluding a signal keeps it out of future bundling without deleting raw rows.
+    signal_id = int(rows[0]["signal_id"])
+    conn.execute(
+        "INSERT INTO excluded_signals (signal_id, reason, create_time) VALUES (?, 'test', ?)",
+        (signal_id, clock.now_iso()),
+    )
+    accepted_ids = {int(row["id"]) for row in rules_repo.accepted_signals_with_rules(conn)}
+    assert signal_id not in accepted_ids
+    assert int(rows[1]["signal_id"]) in accepted_ids

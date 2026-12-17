@@ -218,6 +218,51 @@ def update_after_event(
         )
 
 
+def mark_merged(
+    conn: sqlite3.Connection,
+    opportunity_id: int,
+    *,
+    parent_id: int,
+    update_time: str,
+) -> None:
+    with transaction(conn):
+        conn.execute(
+            """
+            UPDATE opportunities
+            SET status = 'merged', parent_id = ?, update_time = ?
+            WHERE id = ?
+            """,
+            (parent_id, update_time, opportunity_id),
+        )
+
+
+def copy_signal_links(
+    conn: sqlite3.Connection,
+    *,
+    from_opportunity_id: int,
+    to_opportunity_id: int,
+) -> int:
+    rows = conn.execute(
+        "SELECT signal_id, analysis_id FROM opportunity_signals WHERE opportunity_id = ?",
+        (from_opportunity_id,),
+    ).fetchall()
+    with transaction(conn):
+        copied = 0
+        for row in rows:
+            cur = conn.execute(
+                """
+                INSERT INTO opportunity_signals (opportunity_id, signal_id, analysis_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT(opportunity_id, signal_id)
+                DO UPDATE SET analysis_id = COALESCE(excluded.analysis_id, opportunity_signals.analysis_id)
+                """,
+                (to_opportunity_id, int(row["signal_id"]), row["analysis_id"]),
+            )
+            if cur.rowcount > 0:
+                copied += 1
+        return copied
+
+
 def list_events(conn: sqlite3.Connection, opportunity_id: int) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT * FROM opportunity_events WHERE opportunity_id = ? ORDER BY id",

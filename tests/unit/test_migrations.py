@@ -20,6 +20,8 @@ def test_migrations_create_tables_views_triggers(tmp_path):
         "003_internal_scheduler.sql",
         "004_worker_schedule_and_reports.sql",
         "005_processing_results_dedupe.sql",
+        "006_excluded_signals.sql",
+        "007_opportunity_merge.sql",
     ]
     conn = connect(db_path)
     try:
@@ -50,7 +52,7 @@ def test_migrations_idempotent(tmp_path):
     apply_migrations(db_path)
     second = apply_migrations(db_path)
     assert second.applied == []
-    assert len(second.skipped) == 5
+    assert len(second.skipped) == 7
 
 
 def test_migration_004_schedules_pipeline_reports_and_is_idempotent(tmp_path):
@@ -153,3 +155,34 @@ def test_migrations_resolve_directory_from_env_or_cwd(tmp_path, monkeypatch):
     monkeypatch.setenv("SIE_MIGRATIONS_DIR", str(other_dir))
     env_report = apply_migrations(tmp_path / "env.db")
     assert env_report.applied == ["001_ok.sql"]
+
+
+def test_migration_007_supports_merged_status_and_parent_id(tmp_path):
+    db_path = tmp_path / "sie.db"
+    apply_migrations(db_path)
+    conn = connect(db_path)
+    try:
+        conn.execute(
+            """
+            INSERT INTO opportunities (
+              opp_key, title, summary, status, v_grade, first_seen_at, create_time, update_time
+            ) VALUES ('k1', 't1', 's1', 'candidate', 'V0', '2026-12-17T00:00:00Z',
+                      '2026-12-17T00:00:00Z', '2026-12-17T00:00:00Z')
+            """
+        )
+        parent_id = conn.execute("SELECT id FROM opportunities WHERE opp_key='k1'").fetchone()[0]
+        conn.execute(
+            """
+            INSERT INTO opportunities (
+              opp_key, title, summary, status, parent_id, v_grade, first_seen_at, create_time, update_time
+            ) VALUES ('k2', 't2', 's2', 'merged', ?, 'V0', '2026-12-17T00:00:00Z',
+                      '2026-12-17T00:00:00Z', '2026-12-17T00:00:00Z')
+            """,
+            (parent_id,),
+        )
+        row = conn.execute("SELECT status, parent_id FROM opportunities WHERE opp_key='k2'").fetchone()
+        assert row["status"] == "merged" and row["parent_id"] == parent_id
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "excluded_signals" in tables
+    finally:
+        conn.close()

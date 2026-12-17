@@ -12,7 +12,7 @@ from .clock import parse_iso
 from .normalize import detect_language
 
 SIMILARITY_VERSION = "sim-v1"
-SIMILARITY_THRESHOLD = 0.43
+SIMILARITY_THRESHOLD = 0.55
 WINDOW_DAYS = 14
 
 _URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
