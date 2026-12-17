@@ -1,13 +1,13 @@
 {
   "analysis_review": {
-    "verified": 64
+    "verified": 36
   },
   "bundle_status": {
-    "active": 64
+    "active": 36
   },
   "bundle_types": {
-    "cluster": 19,
-    "single": 45
+    "cluster": 21,
+    "single": 15
   },
   "e_grades": {
     "E0": 132,
@@ -16,12 +16,12 @@
     "E3": 36
   },
   "evidence_types": {
-    "buyer": 64,
-    "fact": 64,
-    "spending": 64
+    "buyer": 36,
+    "fact": 36,
+    "spending": 36
   },
   "job_status": {
-    "succeeded": 64
+    "succeeded": 36
   },
   "processing_status": {
     "accepted": 174,
@@ -35,17 +35,17 @@
   "report_candidates": 8,
   "report_has_empty": false,
   "table_counts": {
-    "ai_usage": 64,
-    "analyses": 64,
-    "analysis_jobs": 64,
+    "ai_usage": 36,
+    "analyses": 36,
+    "analysis_jobs": 36,
     "bundle_members": 174,
-    "evidence_items": 192,
+    "evidence_items": 108,
     "normalized_signals": 300,
-    "opportunities": 64,
+    "opportunities": 36,
     "opportunity_signals": 174,
     "processing_results": 300,
     "raw_signals": 300,
-    "signal_bundles": 64,
+    "signal_bundles": 36,
     "signal_relations": 927,
     "signal_tags": 3000,
     "source_runs": 4,

@@ -121,6 +121,7 @@ class Settings:
     validation_retry_base_seconds: float = 5.0
     validation_retry_max_seconds: float = 300.0
     worker_analysis_batch: int = 5
+    max_jobs_per_build: int = 120
 
     telegram_bot_token: str | None = field(default=None, repr=False)
     telegram_chat_id: str | None = field(default=None, repr=False)
@@ -222,6 +223,7 @@ def load_settings(
             merged, "SIE_VALIDATION_RETRY_MAX_SECONDS", 300.0, 0.0
         ),
         worker_analysis_batch=_int_env(merged, "SIE_WORKER_ANALYSIS_BATCH", 5, 1),
+        max_jobs_per_build=_int_env(merged, "SIE_MAX_JOBS_PER_BUILD", 120, 0),
         telegram_bot_token=_env(merged, "TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_env(merged, "TELEGRAM_CHAT_ID"),
         github_token=_env(merged, "GITHUB_TOKEN"),

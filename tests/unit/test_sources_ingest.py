@@ -394,3 +394,17 @@ def test_github_401_failed(conn, clock, settings):
     assert stats.status == "failed"
     run = sources_repo.list_source_runs(conn)[0]
     assert run["error_excerpt"] == "HTTP 401"
+
+
+def test_default_hn_queries_keep_phrase_quotes():
+    from pathlib import Path
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    config = yaml.safe_load((root / "config" / "sources.yaml").read_text(encoding="utf-8"))
+    hn = next(item for item in config if item["source_key"] == "hn")
+    assert hn["config"]["queries"] == [
+        '"looking for an alternative to"',
+        '"is there a service that"',
+        '"can anyone recommend"',
+    ]

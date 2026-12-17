@@ -134,7 +134,16 @@ def accepted_signals_with_rules(conn: sqlite3.Connection) -> list[dict[str, Any]
                  WHERE st.processing_id = p.id
                    AND st.tag = 'purchase_intent'
                    AND st.value = 'true'
-               ) AS purchase_intent
+               ) AS purchase_intent,
+               EXISTS (
+                 SELECT 1 FROM signal_tags st
+                 WHERE st.processing_id = p.id
+                   AND st.tag IN (
+                     'purchase_intent', 'spending_signal',
+                     'budget_evidence', 'supplier_seeking'
+                   )
+                   AND st.value = 'true'
+               ) AS has_commercial_tag
         FROM normalized_signals n
         JOIN processing_results p ON p.signal_id = n.id
         JOIN raw_signals r ON r.id = n.raw_id

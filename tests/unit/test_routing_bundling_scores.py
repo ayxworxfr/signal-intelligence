@@ -17,6 +17,7 @@ from sie.repositories import jobs as jobs_repo
 from sie.repositories import relations as relations_repo
 from sie.repositories import signals as signals_repo
 from sie.routing import load_routing_rules, match_fast_track
+from sie.reporting.health import check_health
 from sie.scoring import compute_display_score, compute_priority_key
 from sie.similarity import similarity
 from sie.sources.schedule import next_run_at
@@ -232,11 +233,26 @@ def test_single_bundle_requires_e2_or_purchase_intent(conn, clock, settings):
     assert bundles_repo.list_bundles(conn) == []
 
 
-def test_e2_signal_without_fast_track_creates_single_once(conn, clock, settings):
+def test_e2_without_commercial_tag_does_not_create_single(conn, clock, settings):
     source = make_source(conn, clock, key="hn")
     body = "Our team currently uses a spreadsheet to track customer orders, and the entries are often wrong."
     assert match_fast_track(body, "en", load_routing_rules("rules/routing.yaml")) is None
     insert_hn_raw(conn, clock, source["id"], external_id="e2-direct", body=body, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 0
+    assert stats.jobs_created == 0
+    assert bundles_repo.list_bundles(conn) == []
+
+
+def test_e2_with_commercial_tag_creates_single_once(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    body = (
+        "Our team pays $400 a month for a spreadsheet subscription to track customer orders every week, "
+        "and the entries are often wrong."
+    )
+    assert match_fast_track(body, "en", load_routing_rules("rules/routing.yaml")) is None
+    insert_hn_raw(conn, clock, source["id"], external_id="e2-commercial", body=body, author="alice")
     run_process(conn, clock=clock, settings=settings, limit=10)
     stats = build_bundles(conn, clock=clock, settings=settings)
     assert stats.singles_created == 1
@@ -250,3 +266,75 @@ def test_e2_signal_without_fast_track_creates_single_once(conn, clock, settings)
     assert again.singles_created == 0
     assert again.jobs_created == 0
     assert len(bundles_repo.list_bundles(conn)) == 1
+
+
+def test_e3_creates_single_without_routing(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    body = (
+        "We are seeking suppliers for an annual contract and request proposals for our warehouse "
+        "operations and reporting."
+    )
+    insert_hn_raw(conn, clock, source["id"], external_id="e3-direct", body=body, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 1
+    bundles = bundles_repo.list_bundles(conn)
+    assert bundles[0]["bundle_type"] == "single"
+    assert bundles[0]["max_e_grade"] == "E3"
+
+
+def test_build_caps_pending_jobs_and_marks_excess_backlog(conn, clock, settings, capsys):
+    source = make_source(conn, clock, key="hn")
+    body_template = (
+        "We are seeking suppliers for an annual contract and request proposals for warehouse "
+        "operations, budget $5000 for vendor services, project {i}."
+    )
+    for i in range(200):
+        insert_hn_raw(
+            conn,
+            clock,
+            source["id"],
+            external_id=f"cap-{i}",
+            body=body_template.format(i=i),
+            author=f"user{i}",
+        )
+    run_process(conn, clock=clock, settings=settings, limit=500)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 200
+    assert stats.jobs_created == 200
+    assert stats.jobs_backlogged == 80
+    pending = conn.execute(
+        "SELECT COUNT(*) FROM analysis_jobs WHERE status = 'pending'"
+    ).fetchone()[0]
+    backlog_jobs = conn.execute(
+        "SELECT COUNT(*) FROM analysis_jobs WHERE status = 'backlog'"
+    ).fetchone()[0]
+    backlog_bundles = conn.execute(
+        "SELECT COUNT(*) FROM signal_bundles WHERE status = 'backlog'"
+    ).fetchone()[0]
+    assert pending == 120
+    assert backlog_jobs == 80
+    assert backlog_bundles == 80
+    # All kept jobs have priority_key >= every backlogged job.
+    kept_min = conn.execute(
+        "SELECT MIN(priority_key) FROM analysis_jobs WHERE status = 'pending'"
+    ).fetchone()[0]
+    dropped_max = conn.execute(
+        "SELECT MAX(priority_key) FROM analysis_jobs WHERE status = 'backlog'"
+    ).fetchone()[0]
+    assert kept_min >= dropped_max
+    log = capsys.readouterr().err
+    assert "bundle_jobs_backlogged" in log
+    assert '"jobs_created": 200' in log
+    assert '"max_jobs_per_build": 120' in log
+
+    # Backlogged jobs are old in the queue but must not trigger stale-pending health alerts.
+    from sie.clock import FixedClock
+    from sie.db import transaction
+
+    with transaction(conn):
+        conn.execute(
+            "UPDATE analysis_jobs SET create_time = '2026-12-17T09:00:00Z' WHERE status = 'backlog'"
+        )
+    report = check_health(conn, clock)
+    assert "old_pending_jobs" not in {issue.code for issue in report.issues}

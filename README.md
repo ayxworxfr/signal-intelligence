@@ -31,7 +31,7 @@ Main variables:
 - `SIE_MIGRATIONS_DIR` (optional override for the SQL migrations directory)
 - `DEEPSEEK_API_KEY`, `SIE_MODEL_NAME`, `SIE_MODEL_BASE_URL`
 - `SIE_INPUT_PRICE_PER_MTOK`, `SIE_OUTPUT_PRICE_PER_MTOK`
-- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`, `SIE_MAX_OUTPUT_TOKENS` (default `3000`)
+- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`, `SIE_MAX_OUTPUT_TOKENS` (default `3000`), `SIE_MAX_JOBS_PER_BUILD` (default `120`, excess bundles stay `backlog`)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 - `GITHUB_TOKEN` (read-only PAT for the GitHub Search adapter)
 

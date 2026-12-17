@@ -13,9 +13,9 @@
     official_url: https://hn.algolia.com/api/v1/search_by_date
     base_url: https://hn.algolia.com/api/v1/search_by_date
     queries:
-      - "looking for an alternative to"
-      - "is there a service that"
-      - "can anyone recommend"
+      - '"looking for an alternative to"'
+      - '"is there a service that"'
+      - '"can anyone recommend"'
     tags: [comment, story]
     hits_per_page: 50
 

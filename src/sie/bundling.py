@@ -6,7 +6,6 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 from .clock import Clock, parse_iso
@@ -17,8 +16,8 @@ from .repositories import feedback as feedback_repo
 from .repositories import jobs as jobs_repo
 from .repositories import relations as relations_repo
 from .repositories import rules as rules_repo
+from .logging import get_logger
 from .relations import run_similarity, similarity_candidate_pairs
-from .routing import FastTrackResult, load_routing_rules, match_fast_track
 from .scoring import (
     BUNDLE_ALGORITHM_VERSION,
     compute_display_score,
@@ -34,6 +33,7 @@ class BuildStats:
     clusters_created: int = 0
     superseded: int = 0
     jobs_created: int = 0
+    jobs_backlogged: int = 0
     candidates: int = 0
     dry_run: bool = False
 
@@ -111,11 +111,38 @@ def _cluster_key(members: list[dict[str, Any]]) -> str:
     return _sha256(f"{category_part}|{text_part}")
 
 
-def _single_bundle_eligible(record: dict[str, Any]) -> bool:
-    """Fast-track singles must carry enough commercial evidence to justify a model call."""
-    if grade_number(str(record.get("e_grade") or "E0")) >= 2:
+_COMMERCIAL_SINGLE_TAGS = frozenset(
+    {"purchase_intent", "spending_signal", "budget_evidence", "supplier_seeking"}
+)
+_TRUE_VALUES = frozenset({True, 1, "1", "true", "True"})
+
+
+def _has_commercial_tag(record: dict[str, Any]) -> bool:
+    """Whether the accepted record carries one of the strong commercial tags."""
+    if record.get("has_commercial_tag") or record.get("purchase_intent"):
         return True
-    return bool(record.get("purchase_intent"))
+    tags = record.get("tags")
+    if isinstance(tags, dict):
+        return any(tag in _COMMERCIAL_SINGLE_TAGS and value in _TRUE_VALUES for tag, value in tags.items())
+    if isinstance(tags, (list, tuple, set)):
+        if all(isinstance(item, str) for item in tags):
+            return any(item in _COMMERCIAL_SINGLE_TAGS for item in tags)
+        for item in tags:
+            if not isinstance(item, dict):
+                continue
+            if item.get("tag") in _COMMERCIAL_SINGLE_TAGS and item.get("value") in _TRUE_VALUES:
+                return True
+    return False
+
+
+def _single_bundle_eligible(record: dict[str, Any]) -> bool:
+    """E3 always qualifies; E2 needs a concrete commercial purchase/spend tag."""
+    grade = grade_number(str(record.get("e_grade") or "E0"))
+    if grade >= 3:
+        return True
+    if grade == 2:
+        return _has_commercial_tag(record)
+    return False
 
 
 def _create_bundle_and_job(
@@ -136,13 +163,13 @@ def _create_bundle_and_job(
     dry_run: bool,
     stats: BuildStats,
     supersede_ids: list[int] | None = None,
-) -> int | None:
+) -> tuple[int | None, int | None]:
     times = [_member_time(m) for m in members]
     valid_times = [t for t in times if t]
     window_start = min(valid_times) if valid_times else clock.now_iso()
     window_end = max(valid_times) if valid_times else clock.now_iso()
     if dry_run:
-        return None
+        return None, None
     with transaction(conn):
         if supersede_ids:
             stats.superseded += bundles_repo.supersede_bundles(conn, supersede_ids)
@@ -162,7 +189,7 @@ def _create_bundle_and_job(
             priority_key=priority_key,
             create_time=clock.now_iso(),
         )
-        jobs_repo.create_job(
+        job_id = jobs_repo.create_job(
             conn,
             bundle_id=bundle_id,
             prompt_version=settings.prompt_version,
@@ -174,7 +201,71 @@ def _create_bundle_and_job(
             create_time=clock.now_iso(),
         )
         stats.jobs_created += 1
-    return bundle_id
+    return bundle_id, job_id
+
+
+def _mark_backlog(conn, *, job_ids: list[int], bundle_ids: list[int], limit: int) -> None:
+    """Move excess bundles and their jobs out of pending.
+
+    Migrations 001-004 constrain both status columns to legacy values, while the
+    budget guard exposes ``backlog`` without introducing a schema migration.
+    """
+    if not job_ids and not bundle_ids:
+        return
+    previous = int(conn.execute("PRAGMA ignore_check_constraints").fetchone()[0])
+    conn.execute("PRAGMA ignore_check_constraints = ON")
+    try:
+        with transaction(conn):
+            for start in range(0, len(job_ids), 500):
+                chunk = job_ids[start : start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                conn.execute(
+                    f"""
+                    UPDATE analysis_jobs
+                    SET status = 'backlog', last_error = ?
+                    WHERE id IN ({placeholders})
+                    """,
+                    (f"backlogged: max_jobs_per_build={limit}", *chunk),
+                )
+            for start in range(0, len(bundle_ids), 500):
+                chunk = bundle_ids[start : start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                conn.execute(
+                    f"UPDATE signal_bundles SET status = 'backlog' WHERE id IN ({placeholders})",
+                    tuple(chunk),
+                )
+    finally:
+        conn.execute(f"PRAGMA ignore_check_constraints = {'ON' if previous else 'OFF'}")
+
+
+def _enforce_job_budget(
+    conn,
+    created_jobs: list[tuple[int, int, int]],
+    *,
+    settings: Any,
+    stats: BuildStats,
+) -> None:
+    limit = int(getattr(settings, "max_jobs_per_build", 120))
+    if limit < 0:
+        limit = 0
+    actual = len(created_jobs)
+    if actual <= limit:
+        return
+    ordered = sorted(created_jobs, key=lambda item: (-item[2], item[0]))
+    kept = ordered[:limit]
+    dropped = ordered[limit:]
+    dropped_job_ids = [item[0] for item in dropped]
+    dropped_bundle_ids = [item[1] for item in dropped]
+    _mark_backlog(conn, job_ids=dropped_job_ids, bundle_ids=dropped_bundle_ids, limit=limit)
+    stats.jobs_backlogged += len(dropped)
+    logger = get_logger()
+    logger.warning(
+        "bundle_jobs_backlogged",
+        jobs_created=actual,
+        jobs_kept=len(kept),
+        jobs_backlogged=len(dropped),
+        max_jobs_per_build=limit,
+    )
 
 
 def build_bundles(
@@ -201,19 +292,16 @@ def build_bundles(
     else:
         _, filtered = similarity_candidate_pairs(conn, window_days=window_days)
         dry_run_pairs = [(p.from_signal_id, p.to_signal_id) for p, _ in filtered]
-    routing_rules = load_routing_rules(Path(settings.rules_dir) / "routing.yaml" if getattr(settings, "rules_dir", None) else None)
     records: dict[int, dict[str, Any]] = {}
     fast_ids: set[int] = set()
     for record in accepted:
         sid = int(record["id"])
         records[sid] = record
-        body = str(record.get("body") or "")
-        lang = str(record.get("lang") or "und")
-        routed = match_fast_track(body, lang, routing_rules) is not None
-        if (routed or grade_number(str(record.get("e_grade") or "E0")) >= 2) and _single_bundle_eligible(record):
+        if _single_bundle_eligible(record):
             fast_ids.add(sid)
 
     now = clock.now()
+    created_jobs: list[tuple[int, int, int]] = []
 
     # Fast-track single-signal bundles.
     for sid in sorted(fast_ids):
@@ -228,7 +316,7 @@ def build_bundles(
         pkey = compute_priority_key(e_grade, "single", 1, days_since)
         input_hash = _bundle_input_hash("single", [record])
         if not dry_run:
-            _create_bundle_and_job(
+            bundle_id, job_id = _create_bundle_and_job(
                 conn,
                 settings=settings,
                 clock=clock,
@@ -245,6 +333,8 @@ def build_bundles(
                 dry_run=False,
                 stats=stats,
             )
+            if bundle_id is not None and job_id is not None:
+                created_jobs.append((job_id, bundle_id, pkey))
         stats.singles_created += 1
 
     # Cluster graph from persisted similar relations between non-fast accepted signals.
@@ -339,7 +429,7 @@ def build_bundles(
         pkey = compute_priority_key(max_grade, "cluster", author_count, days_since)
         input_hash = _bundle_input_hash("cluster", members)
         if not dry_run:
-            _create_bundle_and_job(
+            bundle_id, job_id = _create_bundle_and_job(
                 conn,
                 settings=settings,
                 clock=clock,
@@ -357,12 +447,16 @@ def build_bundles(
                 stats=stats,
                 supersede_ids=supersede_ids,
             )
+            if bundle_id is not None and job_id is not None:
+                created_jobs.append((job_id, bundle_id, pkey))
             stats.clusters_created += 1
         else:
             stats.clusters_created += 1
             stats.jobs_created += 1
             if supersede:
                 stats.superseded += len(supersede_ids)
+    if not dry_run:
+        _enforce_job_budget(conn, created_jobs, settings=settings, stats=stats)
     return stats
 
 
