@@ -209,7 +209,8 @@ def build_bundles(
         records[sid] = record
         body = str(record.get("body") or "")
         lang = str(record.get("lang") or "und")
-        if match_fast_track(body, lang, routing_rules) is not None and _single_bundle_eligible(record):
+        routed = match_fast_track(body, lang, routing_rules) is not None
+        if (routed or grade_number(str(record.get("e_grade") or "E0")) >= 2) and _single_bundle_eligible(record):
             fast_ids.add(sid)
 
     now = clock.now()

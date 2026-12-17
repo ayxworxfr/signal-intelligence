@@ -230,3 +230,23 @@ def test_single_bundle_requires_e2_or_purchase_intent(conn, clock, settings):
     stats = build_bundles(conn, clock=clock, settings=settings)
     assert stats.singles_created == 0
     assert bundles_repo.list_bundles(conn) == []
+
+
+def test_e2_signal_without_fast_track_creates_single_once(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    body = "Our team currently uses a spreadsheet to track customer orders, and the entries are often wrong."
+    assert match_fast_track(body, "en", load_routing_rules("rules/routing.yaml")) is None
+    insert_hn_raw(conn, clock, source["id"], external_id="e2-direct", body=body, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 1
+    assert stats.jobs_created == 1
+    bundles = bundles_repo.list_bundles(conn)
+    assert len(bundles) == 1
+    assert bundles[0]["bundle_type"] == "single"
+    assert bundles[0]["max_e_grade"] == "E2"
+
+    again = build_bundles(conn, clock=clock, settings=settings)
+    assert again.singles_created == 0
+    assert again.jobs_created == 0
+    assert len(bundles_repo.list_bundles(conn)) == 1
