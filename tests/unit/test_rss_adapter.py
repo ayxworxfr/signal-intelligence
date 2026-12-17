@@ -163,8 +163,85 @@ def test_sources_yaml_defines_kr36_rss_feed():
     kr36 = next(item for item in entries if item["source_key"] == "kr36_rss")
     assert kr36["kind"] == "feed"
     assert kr36["enabled"] is True
+    assert kr36["schedule"]["minutes"] == 240
     assert kr36["config"]["url"] == "https://www.36kr.com/feed"
     assert kr36["terms_url"]
+
+
+ATOM_XML = """<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Test Feed</title>
+  <entry>
+    <id>atom-1</id>
+    <title>Atom entry one</title>
+    <link rel="self" href="https://example.test/self/1"/>
+    <link rel="alternate" href="https://example.test/posts/1"/>
+    <published>2026-12-17T18:43:43+08:00</published>
+    <updated>2026-12-17T19:00:00+08:00</updated>
+    <summary>Summary &amp; details for the first entry.</summary>
+  </entry>
+  <entry>
+    <id>atom-2</id>
+    <title>Atom entry two</title>
+    <link href="https://example.test/posts/2"/>
+    <updated>2026-12-17T11:00:00Z</updated>
+    <content type="html">&lt;p&gt;Content body &lt;b&gt;two&lt;/b&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Atom entry missing id and link</title>
+  </entry>
+</feed>
+"""
+
+
+def test_rss_adapter_supports_atom_entries(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        key="atom_feed",
+        kind="feed",
+        config={"url": "https://example.test/atom.xml"},
+    )
+    stats = collect_source(
+        conn,
+        source=source,
+        adapter=RssAdapter(),
+        clock=clock,
+        settings=settings,
+        http_client=_rss_client(body=ATOM_XML),
+        limit=10,
+    )
+    assert stats.status == "ok"
+    assert stats.inserted == 2
+    rows = sources_repo.list_raw_signals(conn)
+    assert [row["external_id"] for row in rows] == ["atom-1", "atom-2"]
+    assert rows[0]["url"] == "https://example.test/posts/1"
+    assert rows[0]["published_at"] == "2026-12-17T10:43:43Z"
+    assert "Summary & details" in rows[0]["payload_json"]
+    assert rows[1]["url"] == "https://example.test/posts/2"
+    assert rows[1]["published_at"] == "2026-12-17T11:00:00Z"
+    assert "Content body two" in rows[1]["payload_json"]
+
+
+def test_rss_adapter_missing_channel_and_feed_is_invalid(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        key="kr36_rss",
+        kind="feed",
+        config={"url": "https://www.36kr.com/feed"},
+    )
+    stats = collect_source(
+        conn,
+        source=source,
+        adapter=RssAdapter(),
+        clock=clock,
+        settings=settings,
+        http_client=_rss_client(body="<root><item/></root>"),
+        limit=10,
+    )
+    assert stats.status == "failed"
+    assert stats.inserted == 0
 
 
 def test_chinese_tender_rules_mark_budget_and_supplier_evidence():

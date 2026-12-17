@@ -1,4 +1,4 @@
-version: tags-v3
+version: tags-v4
 rules:
   - id: pain_en
     lang: en
@@ -42,15 +42,18 @@ rules:
 
   - id: budget_en
     lang: en
+    exclude: '(?i)(融资|轮|估值|募资|投资|天使轮|Pre-A|A\+?轮|B\+?轮|C轮|funding|financing|valuation|invest(?:ment|ed|or|ors)?|series\s+[a-d]|angel|seed|fundraising)'
     pattern: '\b(budget|budgeted|allocated)\b[^.\n]{0,40}(?:[$€£¥]\s?\d|\d+\s?(?:usd|dollars?|eur|gbp|rmb|cny|元|美元))|(?:[$€£¥]\s?\d|\d+\s?(?:usd|dollars?|eur|gbp|rmb|cny|元|美元))[^.\n]{0,30}\bbudget\b'
     tag: budget_evidence
   - id: budget_zh
     lang: zh
+    exclude: '(?i)(融资|轮|估值|募资|投资|天使轮|Pre-A|A\+?轮|B\+?轮|C轮)'
     pattern: '(预算|拨款|经费)[^。！？\n]{0,20}(\d|[$€£¥]|元|万|美元)|(\d|[$€£¥])[^。！？\n]{0,10}(预算|经费)'
     tag: budget_evidence
   - id: budget_amount_zh
     lang: zh
-    pattern: '(预算|合同|中标|采购|成交)[^。！？\n]{0,12}?\d[\d,]*(?:\.\d+)?\s*(?:万元|亿元|元)'
+    exclude: '(?i)(融资|轮|估值|募资|投资|天使轮|Pre-A|A\+?轮|B\+?轮|C轮)'
+    pattern: '(预算|采购|中标|合同|成交|经费|补贴|专项资金)[^。！？\n]{0,12}?\d[\d,]*(?:\.\d+)?\s*(?:万元|亿元|元)'
     tag: budget_evidence
 
   - id: workaround_en

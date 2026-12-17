@@ -43,7 +43,7 @@
   display_name: 36氪（RSS）
   kind: feed
   enabled: true
-  schedule: {kind: interval, minutes: 60}
+  schedule: {kind: interval, minutes: 240}
   quota_limit: 60
   quota_window_sec: 3600
   terms_url: https://36kr.com

@@ -103,7 +103,7 @@ def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
 def test_filter_tag_gate_threshold_combo_and_source_overrides():
     rules = load_all_rules("rules")
     filters = rules["filters"]
-    assert filters.version == "filters-v4"
+    assert filters.version == "filters-v5"
     body = "A sufficiently long commercial signal body for deterministic filter gate tests."
 
     weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
@@ -141,12 +141,13 @@ def test_filter_tag_gate_threshold_combo_and_source_overrides():
         == "accepted"
     )
 
-    strict_ok = _gate_tags("budget_evidence", "supplier_seeking")
-    assert filter_signal(body, filters, lang="en", tags=strict_ok, source_key="cebpub").status == "accepted"
-    assert filter_signal(body, filters, lang="en", tags=strict_ok, source_key="kr36_rss").status == "accepted"
-    noisy = _gate_tags("pain_signal", "spending_signal", "buyer_identifiable", "recurring_signal")
-    assert filter_signal(body, filters, lang="en", tags=noisy, source_key="cebpub").status == "rejected"
-    assert filter_signal(body, filters, lang="en", tags=noisy, source_key="kr36_rss").status == "rejected"
+    kr36_one = _gate_tags("alternative_signal")
+    assert filter_signal(body, filters, lang="en", tags=kr36_one, source_key="kr36_rss").status == "accepted"
+    kr36_none = _gate_tags()
+    rejected = filter_signal(body, filters, lang="en", tags=kr36_none, source_key="kr36_rss")
+    assert rejected.status == "rejected"
+    assert rejected.reason == "weak_commercial_signal"
+    assert "cebpub" not in filters.meta["tag_gate"]["source_overrides"]
 
 
 def test_filter_tag_gate_legacy_meta_falls_back_to_any_true_tag():
@@ -211,6 +212,40 @@ def test_english_and_chinese_tags_positive_and_negative():
     assert "spending_signal" in unknown_higher.e_grade_reason
 
 
+def test_budget_rules_exclude_financing_and_require_keyword_near_amount():
+    rules = load_all_rules("rules")
+
+    financing = "公司完成 A+ 轮融资，本轮估值 10 亿元，预计明年预算 5000 万元。"
+    tags = {t["tag"]: t for t in evaluate_tags(financing, "zh", rules["tags"])}
+    assert tags["budget_evidence"]["value"] == "false"
+
+    mixed = "公司本轮融资 5000 万元。项目预算金额 180 万元，采购内容为服务器。"
+    tags = {t["tag"]: t for t in evaluate_tags(mixed, "zh", rules["tags"])}
+    assert tags["budget_evidence"]["value"] == "true"
+    assert "预算金额 180 万元" in tags["budget_evidence"]["evidence_quote"]
+
+    near = evaluate_tags("项目采购内容为服务器，预算安排 500 万元。", "zh", rules["tags"])
+    near_budget = next(t for t in near if t["tag"] == "budget_evidence")
+    assert near_budget["value"] == "true"
+
+    far = evaluate_tags("采购" + "甲" * 15 + "500 万元。", "zh", rules["tags"])
+    far_budget = next(t for t in far if t["tag"] == "budget_evidence")
+    assert far_budget["value"] == "false"
+
+    special = evaluate_tags("专项资金 300 万元，补贴 120.5 万元。", "zh", rules["tags"])
+    special_budget = next(t for t in special if t["tag"] == "budget_evidence")
+    assert special_budget["value"] == "true"
+    assert special_budget["rule_id"] == "budget_amount_zh"
+
+    en_financing = "Our startup raised a $20M Series A round and set a $2M budget for hiring."
+    en_tags = {t["tag"]: t for t in evaluate_tags(en_financing, "en", rules["tags"])}
+    assert en_tags["budget_evidence"]["value"] == "false"
+
+    en_budget = "Our team has a $2M budget for this project."
+    en_budget_tags = {t["tag"]: t for t in evaluate_tags(en_budget, "en", rules["tags"])}
+    assert en_budget_tags["budget_evidence"]["value"] == "true"
+
+
 def test_classification_and_process_idempotency(conn, clock, settings):
     rules = load_all_rules("rules")
     cats = classify_signal("We need a tool for our api and developer workflow", "en", rules["classification"])
@@ -222,8 +257,8 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v4"
-    assert row["tag_rule_version"] == "tags-v3"
+    assert row["filter_rule_version"] == "filters-v5"
+    assert row["tag_rule_version"] == "tags-v4"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10
     again = run_process(conn, clock=clock, settings=settings, limit=10)

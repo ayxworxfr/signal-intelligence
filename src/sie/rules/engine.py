@@ -23,14 +23,19 @@ class Rule:
     categories: list[str] = field(default_factory=list)
     kind: str | None = None
     patterns: list[str] = field(default_factory=list)
+    exclude: str | None = None
+    exclude_patterns: list[str] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
     compiled: list[re.Pattern[str]] = field(default_factory=list)
+    exclude_compiled: list[re.Pattern[str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         patterns = self.patterns or ([self.pattern] if self.pattern else [])
         flags = re.IGNORECASE if self.lang == "en" else 0
         try:
             self.compiled = [re.compile(p, flags) for p in patterns]
+            excludes = self.exclude_patterns or ([self.exclude] if self.exclude else [])
+            self.exclude_compiled = [re.compile(p, flags) for p in excludes]
         except re.error as exc:
             raise ConfigError(f"invalid regex in rule {self.id!r}: {exc}") from exc
 
@@ -96,6 +101,8 @@ def load_rules(path: Path | str, *, force: bool = False) -> RuleSet:
         patterns = item.get("patterns") or []
         if not pattern and not patterns:
             raise ConfigError(f"rule {rule_id!r} is missing pattern/patterns")
+        exclude = item.get("exclude")
+        exclude_patterns = item.get("exclude_patterns") or []
         rules.append(
             Rule(
                 id=rule_id,
@@ -107,6 +114,12 @@ def load_rules(path: Path | str, *, force: bool = False) -> RuleSet:
                 categories=list(item.get("categories") or []),
                 kind=item.get("kind"),
                 patterns=[str(p) for p in patterns] if isinstance(patterns, list) else [str(patterns)],
+                exclude=str(exclude) if exclude is not None else None,
+                exclude_patterns=(
+                    [str(p) for p in exclude_patterns]
+                    if isinstance(exclude_patterns, list)
+                    else [str(exclude_patterns)]
+                ),
                 raw=item,
             )
         )
@@ -116,11 +129,36 @@ def load_rules(path: Path | str, *, force: bool = False) -> RuleSet:
     return ruleset
 
 
+_EN_SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+
+
+def _sentence_containing(text: str, start: int, end: int) -> str:
+    left = 0
+    for marker in "。！？!?\n":
+        index = text.rfind(marker, 0, start)
+        if index >= 0:
+            left = max(left, index + 1)
+    for match in _EN_SENTENCE_END.finditer(text, 0, start):
+        left = max(left, match.end())
+    right = len(text)
+    for marker in "。！？!?\n":
+        index = text.find(marker, end)
+        if index >= 0:
+            right = min(right, index + 1)
+    match = _EN_SENTENCE_END.search(text, end)
+    if match:
+        right = min(right, match.end())
+    return text[left:right]
+
+
 def first_match(rules: Iterable[Rule], text: str) -> tuple[Rule, int, str] | None:
     for rule in rules:
         for compiled in rule.compiled:
-            match = compiled.search(text)
-            if match:
+            for match in compiled.finditer(text):
+                if rule.exclude_compiled:
+                    sentence = _sentence_containing(text, match.start(), match.end())
+                    if any(ex.search(sentence) for ex in rule.exclude_compiled):
+                        continue
                 return rule, match.start(), text[match.start() : match.end()]
     return None
 

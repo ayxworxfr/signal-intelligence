@@ -100,11 +100,12 @@ sources
 ## 规则与 E 等级
 
 - 标签、过滤、分类和快速通道的配置都在 `rules/`，版本号写在 YAML 顶部。
-- 当前版本：`tags-v3`、`filters-v4`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
+- 当前版本：`tags-v4`、`filters-v5`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
 - `filters.yaml` 默认要求至少 2 个有效标签；`pain_signal` 必须搭配买家/花费/购买/重复/变通等标签；`hn` 和 `stackexchange` 的 `tag_gate` 为 0。
-- `filters.yaml` 的 `source_overrides` 支持按来源要求 `require_all` 标签集合或覆盖 `min_true_tags`。当前 `kr36_rss` 和预留的 `cebpub` 要求同时命中 `budget_evidence` 与 `supplier_seeking`，避免资讯流噪声产生大量模型调用。
+- `filters.yaml` 的 `source_overrides` 支持按来源要求 `require_all` 标签集合或覆盖 `min_true_tags`。当前 `kr36_rss` 按资讯源处理，命中任意 1 个有效商业标签即可放行；`cebpub` 未接入，不要保留死配置。
+- 规则可用 `exclude` 正则做同句排除：匹配命中后若所在句子也命中 `exclude`，该规则不生效并继续尝试后续规则/匹配。`budget_*` 规则用它在出现融资/轮次/估值等词时跳过，避免融资新闻被判为预算证据。
 - E 等级只由 `rules/egrade.py` 根据标签推导：`budget_evidence` 或 `supplier_seeking` → E3；`spending_signal` 或 `workaround_signal` → E2；`pain_signal` → E1；否则 E0。决定等级的高等级标签为 `unknown` 时落 `needs_review`。模型输出中禁止出现 `evidence_grade`、`opportunity_score`、`validation_grade`。
-- 中文规则包含 `budget_amount_zh`（预算/合同/中标/采购/成交 + 金额）和 `tender_notice_zh`（招标公告/采购公告/招标人/采购人等），均落在现有可用标签下。
+- 中文规则包含 `budget_amount_zh`（预算/采购/中标/合同/成交/经费/补贴/专项资金须在金额前 12 字内）和 `tender_notice_zh`（招标公告/采购公告/招标人/采购人等），均落在现有可用标签下。RSS 适配器同时支持 RSS 2.0 与 Atom（`{http://www.w3.org/2005/Atom}feed`），36氪抓取间隔为 240 分钟。
 
 ## 来源与数据集隔离
 
