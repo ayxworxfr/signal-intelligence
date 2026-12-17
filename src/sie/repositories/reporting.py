@@ -141,6 +141,7 @@ def weekly_candidate_rows(conn: sqlite3.Connection, start_iso: str, end_iso: str
         )
         JOIN opportunities o ON o.id = os.opportunity_id
         WHERE a.review_status = 'verified'
+          AND o.status = 'candidate'
           AND a.create_time >= ? AND a.create_time < ?
         ORDER BY o.id, a.create_time DESC, a.id DESC
         """,
