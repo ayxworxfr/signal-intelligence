@@ -17,6 +17,7 @@ from sie.gateway.client import GatewayResult
 from sie.process import run_process
 from sie.reporting.alerts import send_telegram_alert
 from sie.reporting.backup import create_backup, verify_backup
+from sie.reporting.daily import generate_daily_report
 from sie.reporting.health import check_health, run_health_check
 from sie.reporting.source_quality import build_source_quality, render_source_quality_markdown
 from sie.reporting.weekly import generate_weekly_report, week_window
@@ -94,6 +95,11 @@ def test_weekly_report_sorts_and_caps_at_eight(conn, clock, settings):
     assert len(opp_repo.list_opportunities(conn)) == 10
     report = generate_weekly_report(conn, clock=clock, settings=settings)
     assert report.count("### ") == 8
+    daily = generate_daily_report(conn, clock=clock, settings=settings)
+    top = _daily_top_section(daily)
+    numbered = [line for line in top if line[:3] in {"1. ", "2. ", "3. ", "4. "}]
+    assert [line[:2] for line in numbered] == ["1.", "2.", "3."]
+    assert len(top) <= 12
 
 
 def test_weekly_report_explains_pending_queue_without_candidates(conn, clock, settings):
@@ -106,6 +112,36 @@ def test_weekly_report_explains_pending_queue_without_candidates(conn, clock, se
     assert "本周运转" in report
     assert "待分析包：1 个" in report
     assert "回验未通过：0 个" in report
+
+
+def _daily_top_section(report: str) -> list[str]:
+    start = report.index("## 今日机会 Top 3")
+    end = report.find("\n## ", start + 1)
+    return report[start:end].splitlines() if end >= 0 else report[start:].splitlines()
+
+
+def test_daily_report_empty_top_opportunities(conn, clock, settings):
+    report = generate_daily_report(conn, clock=clock, settings=settings)
+    assert "## 今日机会 Top 3" in report
+    assert "今日暂无通过回验的机会（待分析 0 个包）" in report
+    section = _daily_top_section(report)
+    assert len(section) <= 12
+
+
+def test_daily_report_top_opportunities_include_summary_and_first_link(conn, clock, settings):
+    source, job, sid = _run_pipeline(conn, clock, settings)
+    long_summary = "A" * 120
+    conn.execute("UPDATE opportunities SET summary = ?", (long_summary,))
+    conn.commit()
+    report = generate_daily_report(conn, clock=clock, settings=settings)
+    assert "Proofreading API for small SaaS teams" in report
+    assert "展示分" in report
+    assert "https://news.ycombinator.com/item?id=1" in report
+    assert "[原文](https://news.ycombinator.com/item?id=1)" in report
+    assert "A" * 80 not in report
+    assert "…" in report
+    section = _daily_top_section(report)
+    assert len(section) <= 12
 
 
 def test_source_quality_and_health(conn, clock, settings):
