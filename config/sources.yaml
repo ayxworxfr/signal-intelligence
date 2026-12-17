@@ -39,6 +39,20 @@
       - "alternative to"
     pagesize: 50
 
+- source_key: kr36_rss
+  display_name: 36氪（RSS）
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 60}
+  quota_limit: 60
+  quota_window_sec: 3600
+  terms_url: https://36kr.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-17"
+  config:
+    url: https://www.36kr.com/feed
+
 - source_key: appstore_cn
   display_name: App Store 评论（中国区）
   kind: feed

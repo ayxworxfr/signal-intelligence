@@ -236,6 +236,7 @@ data/reports/report_weekly-YYYYMMDD.md
 
 - `hn`：Hacker News（启用，短语查询）
 - `stackexchange`：Stack Exchange / Stack Overflow（启用）
+- `kr36_rss`：36氪 RSS 资讯（启用，通用 RSS 适配器）
 - `appstore_cn`：中国区 App Store 评论（启用）
 - `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
 - `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）

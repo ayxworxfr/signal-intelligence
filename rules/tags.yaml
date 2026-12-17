@@ -1,4 +1,4 @@
-version: tags-v2
+version: tags-v3
 rules:
   - id: pain_en
     lang: en
@@ -35,6 +35,10 @@ rules:
     lang: zh
     pattern: '(求推荐|谁能|有没有|寻找|需要|征集|招标|询价|招募|公开选聘)[^。！？\n]{0,20}(外包|承接|服务商|供应商|厂家|团队|顾问|投标|报价|合作伙伴)'
     tag: supplier_seeking
+  - id: tender_notice_zh
+    lang: zh
+    pattern: '(招标公告|采购公告|询价公告|竞争性磋商|单一来源|公开招标|邀请招标|中标公告|成交公告|招标人[:：]|采购人[:：]|招标项目|采购项目)'
+    tag: supplier_seeking
 
   - id: budget_en
     lang: en
@@ -43,6 +47,10 @@ rules:
   - id: budget_zh
     lang: zh
     pattern: '(预算|拨款|经费)[^。！？\n]{0,20}(\d|[$€£¥]|元|万|美元)|(\d|[$€£¥])[^。！？\n]{0,10}(预算|经费)'
+    tag: budget_evidence
+  - id: budget_amount_zh
+    lang: zh
+    pattern: '(预算|合同|中标|采购|成交)[^。！？\n]{0,12}?\d[\d,]*(?:\.\d+)?\s*(?:万元|亿元|元)'
     tag: budget_evidence
 
   - id: workaround_en

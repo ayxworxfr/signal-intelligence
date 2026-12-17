@@ -66,12 +66,34 @@ def filter_signal(
                 rule_id="no_commercial_signal",
             )
         return FilterResult(status="accepted")
+    source = str(source_key or "").strip()
     overrides = tag_gate.get("overrides") if isinstance(tag_gate.get("overrides"), dict) else {}
-    configured_min = overrides.get(str(source_key or "").strip(), tag_gate.get("default_min_true_tags", 1))
+    configured_min = overrides.get(source, tag_gate.get("default_min_true_tags", 1))
+    source_overrides = (
+        tag_gate.get("source_overrides") if isinstance(tag_gate.get("source_overrides"), dict) else {}
+    )
+    source_override = source_overrides.get(source)
+    required_all: list[str] = []
+    if isinstance(source_override, dict):
+        if "min_true_tags" in source_override:
+            configured_min = source_override["min_true_tags"]
+        elif "tag_gate" in source_override:
+            configured_min = source_override["tag_gate"]
+        raw_required = source_override.get("require_all", source_override.get("require_combo"))
+        if isinstance(raw_required, str):
+            raw_required = [raw_required]
+        if isinstance(raw_required, list):
+            required_all = [str(tag) for tag in raw_required]
     try:
         min_true_tags = int(configured_min)
     except (TypeError, ValueError):
         min_true_tags = 1
+    if required_all and any(values.get(tag) != "true" for tag in required_all):
+        return FilterResult(
+            status="rejected",
+            reason="weak_commercial_signal",
+            rule_id="weak_commercial_signal",
+        )
     if min_true_tags <= 0:
         return FilterResult(status="accepted")
     combos = tag_gate.get("require_combo") if isinstance(tag_gate.get("require_combo"), dict) else {}

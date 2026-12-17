@@ -29,6 +29,7 @@ class HttpResponse:
     headers: dict[str, str]
     data: Any
     latency_ms: int
+    text: str | None = None
 
 
 class HttpClient:
@@ -98,9 +99,26 @@ class HttpClient:
             headers={k.lower(): v for k, v in response.headers.items()},
             data=data,
             latency_ms=latency_ms,
+            text=response.text,
         )
 
     def get_json(
+        self,
+        url: str,
+        *,
+        params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        allow_status: tuple[int, ...] = (),
+    ) -> HttpResponse:
+        response = self.request("GET", url, params=params, headers=headers)
+        if response.status_code >= 400 and response.status_code not in allow_status:
+            raise AdapterError(
+                f"HTTP {response.status_code}",
+                code=f"http_{response.status_code}",
+            )
+        return response
+
+    def get_text(
         self,
         url: str,
         *,

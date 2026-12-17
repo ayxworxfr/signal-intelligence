@@ -103,7 +103,7 @@ def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
 def test_filter_tag_gate_threshold_combo_and_source_overrides():
     rules = load_all_rules("rules")
     filters = rules["filters"]
-    assert filters.version == "filters-v3"
+    assert filters.version == "filters-v4"
     body = "A sufficiently long commercial signal body for deterministic filter gate tests."
 
     weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
@@ -140,6 +140,13 @@ def test_filter_tag_gate_threshold_combo_and_source_overrides():
         filter_signal(body, filters, lang="en", tags=_gate_tags("pain_signal"), source_key="stackexchange").status
         == "accepted"
     )
+
+    strict_ok = _gate_tags("budget_evidence", "supplier_seeking")
+    assert filter_signal(body, filters, lang="en", tags=strict_ok, source_key="cebpub").status == "accepted"
+    assert filter_signal(body, filters, lang="en", tags=strict_ok, source_key="kr36_rss").status == "accepted"
+    noisy = _gate_tags("pain_signal", "spending_signal", "buyer_identifiable", "recurring_signal")
+    assert filter_signal(body, filters, lang="en", tags=noisy, source_key="cebpub").status == "rejected"
+    assert filter_signal(body, filters, lang="en", tags=noisy, source_key="kr36_rss").status == "rejected"
 
 
 def test_filter_tag_gate_legacy_meta_falls_back_to_any_true_tag():
@@ -215,8 +222,8 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v3"
-    assert row["tag_rule_version"] == "tags-v2"
+    assert row["filter_rule_version"] == "filters-v4"
+    assert row["tag_rule_version"] == "tags-v3"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10
     again = run_process(conn, clock=clock, settings=settings, limit=10)

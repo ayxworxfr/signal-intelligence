@@ -20,6 +20,7 @@ from .base import FetchContext, RequestLimitError
 from .github import GitHubAdapter
 from .hn import HNAdapter
 from .http import HttpClient, RequestBudget
+from .rss import RssAdapter
 from .schedule import next_run_at, validate_schedule
 from .stackexchange import StackExchangeAdapter
 
@@ -43,6 +44,8 @@ def resolve_adapter(source: dict[str, Any]) -> Any:
         return AppStoreAdapter()
     if source_key == "github" or source_key.startswith("github_"):
         return GitHubAdapter()
+    if kind == "rss" or source_key.endswith("_rss"):
+        return RssAdapter()
     if kind == "csv" or source_key == "jd_csv":
         raise AdapterUnavailable(
             f"source {source_key!r} is CSV-based; use 'sie import csv <path> --source {source_key}'",

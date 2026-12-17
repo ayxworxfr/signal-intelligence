@@ -1,4 +1,4 @@
-version: filters-v3
+version: filters-v4
 min_body_length: 10
 min_body_length_by_lang:
   en: 60
@@ -31,6 +31,14 @@ tag_gate:
   overrides:
     hn: 0
     stackexchange: 0
+  # 针对特定来源收紧商业门槛：必须同时有金额与招标/采购证据才放行。
+  source_overrides:
+    kr36_rss:
+      min_true_tags: 0
+      require_all: [budget_evidence, supplier_seeking]
+    cebpub:
+      min_true_tags: 0
+      require_all: [budget_evidence, supplier_seeking]
 rules:
   - id: pure_url
     pattern: '^\s*(?:https?://\S+\s*)+$'
