@@ -209,6 +209,47 @@ def test_hn_collect_and_duplicates(conn, clock, settings):
     assert len(sources_repo.list_source_runs(conn)) == 2
 
 
+def test_hn_pagination_does_not_filter_by_previous_page_max(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        config={"queries": ["q1"], "tags": ["comment"], "hits_per_page": 2},
+    )
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        seen.append(params)
+        page = int(params["page"])
+        if page == 0:
+            hits = [
+                {"objectID": "1", "comment_text": "first page body", "created_at_i": 100},
+                {"objectID": "2", "comment_text": "first page body two", "created_at_i": 99},
+            ]
+        elif page == 1:
+            hits = [
+                {"objectID": "3", "comment_text": "second page body", "created_at_i": 98},
+                {"objectID": "4", "comment_text": "second page body two", "created_at_i": 97},
+            ]
+        else:
+            hits = []
+        return httpx.Response(200, json={"hits": hits, "nbPages": 2})
+
+    stats = collect_source(
+        conn,
+        source=source,
+        adapter=HNAdapter(),
+        clock=clock,
+        settings=settings,
+        http_client=_client(handler),
+        limit=4,
+    )
+    assert stats.status == "ok"
+    assert stats.fetched == 4
+    assert [p["page"] for p in seen] == ["0", "1"]
+    assert all("numericFilters" not in params for params in seen)
+
+
 def test_hn_network_error_no_partial_raw(conn, clock, settings):
     source = make_source(conn, clock)
 

@@ -33,6 +33,7 @@ class HNAdapter:
                 since_ts = int(datetime.fromisoformat(ctx.since.replace("Z", "+00:00")).timestamp())
             except ValueError:
                 since_ts = None
+        since_filter = since_ts if isinstance(since_ts, int) else None
 
         candidates: list[RawCandidate] = []
         seen: set[str] = set()
@@ -56,8 +57,8 @@ class HNAdapter:
                         "hitsPerPage": min(hits_per_page, remaining),
                         "page": page,
                     }
-                    if max_created_at_i is not None:
-                        params["numericFilters"] = f"created_at_i>{int(max_created_at_i)}"
+                    if since_filter is not None:
+                        params["numericFilters"] = f"created_at_i>{int(since_filter)}"
                     response = ctx.http.get_json(base_url, params=params)
                     if not isinstance(response.data, dict):
                         raise AdapterError("invalid HN response", code="invalid_response")
