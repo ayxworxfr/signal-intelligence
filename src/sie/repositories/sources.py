@@ -81,6 +81,40 @@ def update_enabled(conn: sqlite3.Connection, source_key: str, enabled: bool, now
         return cur.rowcount > 0
 
 
+def update_source(
+    conn: sqlite3.Connection,
+    source_key: str,
+    data: dict[str, Any],
+    now: str,
+) -> bool:
+    """Update editable source config while preserving enabled and runtime fields."""
+    with transaction(conn):
+        cur = conn.execute(
+            """
+            UPDATE sources
+            SET display_name = ?, kind = ?, schedule_json = ?, quota_limit = ?,
+                quota_window_sec = ?, terms_url = ?, allows_automation = ?,
+                allows_llm = ?, verified_at = ?, config_json = ?, update_time = ?
+            WHERE source_key = ?
+            """,
+            (
+                data["display_name"],
+                data["kind"],
+                data["schedule_json"],
+                data.get("quota_limit"),
+                data.get("quota_window_sec"),
+                data.get("terms_url"),
+                1 if data.get("allows_automation") else 0,
+                1 if data.get("allows_llm") else 0,
+                data.get("verified_at"),
+                data.get("config_json", "{}"),
+                now,
+                source_key,
+            ),
+        )
+        return cur.rowcount > 0
+
+
 def update_source_runtime(
     conn: sqlite3.Connection,
     source_id: int,

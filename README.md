@@ -43,6 +43,7 @@ All write commands support `--dry-run`. Exit codes are `0` success, `1` business
 sie db migrate [--dry-run]
 sie source add --key hn --file config/sources.yaml
 sie source add --key hn --name "Hacker News" --kind api --schedule '{"kind":"interval","minutes":60}' --terms-url URL --verified-at 2026-12-17 --dry-run
+sie source update --key hn --config '{"queries":["looking for an alternative to"]}'
 sie source list
 sie source enable hn
 sie source disable hn

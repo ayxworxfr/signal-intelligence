@@ -13,7 +13,13 @@ from sie.sources.github import GitHubAdapter
 from sie.sources.hn import HNAdapter
 from sie.sources.http import HttpClient, RequestBudget
 from sie.sources.ingest import collect_source
-from sie.sources.service import add_sources_from_file, set_enabled, test_source as run_source_test
+from sie.sources.service import (
+    add_sources_from_file,
+    set_enabled,
+    test_source as run_source_test,
+    update_source,
+    update_sources_from_file,
+)
 from sie.sources.stackexchange import StackExchangeAdapter
 
 
@@ -89,6 +95,83 @@ def test_yaml_import_and_duplicate(tmp_path, conn, clock, settings):
         add_sources_from_file(conn, clock, path=yaml_path)
     rows = sources_repo.list_sources(conn)
     assert len(rows) == 1
+
+
+def test_source_update_changes_config_and_preserves_runtime_enabled(conn, clock):
+    source = make_source(
+        conn,
+        clock,
+        key="hn",
+        enabled=False,
+        config={"queries": ["old"]},
+        schedule={"kind": "interval", "minutes": 60},
+    )
+    sources_repo.update_source_runtime(
+        conn,
+        int(source["id"]),
+        last_run_at="2026-12-17T10:00:00Z",
+        next_run_at="2026-12-17T13:00:00Z",
+        update_time="2026-12-17T10:00:00Z",
+    )
+    before = sources_repo.get_source(conn, "hn")
+    changes = {
+        "config": {"queries": ["new-a", "new-b"]},
+        "schedule": {"kind": "interval", "minutes": 120},
+        "quota_limit": 200,
+        "quota_window_sec": 1200,
+        "terms_url": "https://example.test/new-terms",
+        "verified_at": "2026-12-18",
+    }
+    dry = update_source(conn, clock, source_key="hn", data=changes, dry_run=True)
+    assert dry["config"] == changes["config"]
+    assert dry["schedule"] == changes["schedule"]
+    assert sources_repo.get_source(conn, "hn")["config"] == {"queries": ["old"]}
+
+    updated = update_source(conn, clock, source_key="hn", data=changes)
+    assert updated["config"] == changes["config"]
+    assert updated["schedule"] == changes["schedule"]
+    assert updated["quota_limit"] == 200
+    assert updated["quota_window_sec"] == 1200
+    assert updated["terms_url"] == changes["terms_url"]
+    assert updated["verified_at"] == changes["verified_at"]
+    assert updated["enabled"] == before["enabled"] == 0
+    assert updated["last_run_at"] == before["last_run_at"] == "2026-12-17T10:00:00Z"
+    assert updated["next_run_at"] == before["next_run_at"] == "2026-12-17T13:00:00Z"
+    assert updated["create_time"] == before["create_time"]
+    assert updated["update_time"] == clock.now_iso()
+
+    with pytest.raises(BusinessError):
+        update_source(conn, clock, source_key="missing", data={"config": {}})
+    with pytest.raises(ConfigError):
+        update_source(conn, clock, source_key="hn", data={"schedule": {"kind": "interval", "minutes": 0}})
+
+
+def test_source_update_from_file_preserves_enabled(conn, clock, tmp_path):
+    make_source(conn, clock, key="hn", enabled=False, config={"queries": ["old"]})
+    yaml_path = tmp_path / "sources.yaml"
+    yaml_path.write_text(
+        """
+- source_key: hn
+  display_name: HN Updated
+  kind: api
+  enabled: true
+  schedule: {kind: interval, minutes: 90}
+  quota_limit: 321
+  quota_window_sec: 1800
+  terms_url: https://example.test/terms-new
+  verified_at: "2026-12-18"
+  config:
+    queries: ["file-query"]
+""",
+        encoding="utf-8",
+    )
+    results = update_sources_from_file(conn, clock, path=yaml_path)
+    assert len(results) == 1
+    assert results[0]["display_name"] == "HN Updated"
+    assert results[0]["config"] == {"queries": ["file-query"]}
+    assert results[0]["schedule"] == {"kind": "interval", "minutes": 90}
+    assert results[0]["quota_limit"] == 321
+    assert results[0]["enabled"] == 0
 
 
 def test_hn_collect_and_duplicates(conn, clock, settings):

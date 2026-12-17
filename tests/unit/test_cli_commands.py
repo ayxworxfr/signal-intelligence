@@ -74,3 +74,50 @@ def test_cli_rejects_invalid_params(tmp_path, monkeypatch):
     assert main(["source", "add", "--key", "bad", "--kind", "api", "--schedule", '{"kind":"interval","minutes":-1}', "--terms-url", "x", "--verified-at", "y"]) == 2
     assert main(["import", "csv", str(tmp_path / "missing.csv")]) == 1
     assert main(["report", "weekly", "--week", "bad"]) == 2
+
+
+def test_cli_source_update_dry_run_and_preserves_enabled(tmp_path, monkeypatch):
+    _env(monkeypatch, tmp_path)
+    assert main(["db", "migrate"]) == 0
+    assert main([
+        "source", "add", "--key", "hn", "--name", "HN", "--kind", "api",
+        "--schedule", '{"kind":"interval","minutes":60}',
+        "--quota-limit", "500", "--quota-window-sec", "3600",
+        "--terms-url", "https://example.test/terms", "--verified-at", "2026-12-17",
+        "--config", '{"queries":["old"]}', "--disabled",
+    ]) == 0
+    conn = sqlite3.connect(str(tmp_path / "sie.db"))
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        "UPDATE sources SET last_run_at = ?, next_run_at = ? WHERE source_key = 'hn'",
+        ("2026-12-17T10:00:00Z", "2026-12-17T13:00:00Z"),
+    )
+    conn.commit()
+    before = dict(conn.execute("SELECT * FROM sources WHERE source_key = 'hn'").fetchone())
+
+    update_args = [
+        "source", "update", "hn",
+        "--schedule", '{"kind":"interval","minutes":120}',
+        "--quota-limit", "200", "--quota-window-sec", "1200",
+        "--terms-url", "https://example.test/new-terms", "--verified-at", "2026-12-18",
+        "--config", '{"queries":["new-a","new-b"]}',
+        "--allows-llm",
+    ]
+    assert main(update_args + ["--dry-run"]) == 0
+    unchanged = dict(conn.execute("SELECT * FROM sources WHERE source_key = 'hn'").fetchone())
+    assert unchanged == before
+
+    assert main(update_args) == 0
+    after = dict(conn.execute("SELECT * FROM sources WHERE source_key = 'hn'").fetchone())
+    assert json.loads(after["config_json"]) == {"queries": ["new-a", "new-b"]}
+    assert json.loads(after["schedule_json"]) == {"kind": "interval", "minutes": 120}
+    assert after["quota_limit"] == 200
+    assert after["quota_window_sec"] == 1200
+    assert after["terms_url"] == "https://example.test/new-terms"
+    assert after["verified_at"] == "2026-12-18"
+    assert after["allows_llm"] == 1
+    assert after["enabled"] == before["enabled"] == 0
+    assert after["last_run_at"] == before["last_run_at"]
+    assert after["next_run_at"] == before["next_run_at"]
+    assert after["create_time"] == before["create_time"]
+    conn.close()

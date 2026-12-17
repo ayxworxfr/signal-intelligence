@@ -102,6 +102,82 @@ def handle_source(args, settings, clock: Clock) -> int:
                 )
             )
             return 0
+        if action == "update":
+            key = getattr(args, "key_option", None) or getattr(args, "key", None)
+            if getattr(args, "file", None):
+                results = source_service.update_sources_from_file(
+                    conn,
+                    clock,
+                    path=args.file,
+                    source_key=key,
+                    dry_run=args.dry_run,
+                )
+                for item in results:
+                    print(
+                        json.dumps(
+                            {
+                                "source_key": item["source_key"],
+                                "kind": item["kind"],
+                                "schedule": item["schedule"],
+                                "next_run_at": item["next_run_at"],
+                                "enabled": bool(item["enabled"]),
+                                "dry_run": args.dry_run,
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
+                return 0
+            if not key:
+                raise ConfigError("source update requires --key or a source key")
+            changes: dict = {}
+            schedule_raw = getattr(args, "schedule", None)
+            if schedule_raw is not None:
+                try:
+                    changes["schedule"] = json.loads(schedule_raw)
+                except json.JSONDecodeError as exc:
+                    raise ConfigError("--schedule must be valid JSON") from exc
+            for attr, field in (
+                ("name", "display_name"),
+                ("kind", "kind"),
+                ("quota_limit", "quota_limit"),
+                ("quota_window_sec", "quota_window_sec"),
+                ("terms_url", "terms_url"),
+                ("verified_at", "verified_at"),
+            ):
+                value = getattr(args, attr, None)
+                if value is not None:
+                    changes[field] = value
+            for attr, field in (
+                ("allows_automation", "allows_automation"),
+                ("allows_llm", "allows_llm"),
+            ):
+                value = getattr(args, attr, None)
+                if value is not None:
+                    changes[field] = bool(value)
+            config_raw = getattr(args, "config", None)
+            if config_raw is not None:
+                changes["config"] = _load_config(config_raw)
+            result = source_service.update_source(
+                conn,
+                clock,
+                source_key=key,
+                data=changes,
+                dry_run=args.dry_run,
+            )
+            print(
+                json.dumps(
+                    {
+                        "source_key": result["source_key"],
+                        "kind": result["kind"],
+                        "schedule": result["schedule"],
+                        "next_run_at": result["next_run_at"],
+                        "enabled": bool(result["enabled"]),
+                        "dry_run": args.dry_run,
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return 0
         if action in {"enable", "disable"}:
             key = getattr(args, "key", None) or getattr(args, "key_option", None)
             if not key:

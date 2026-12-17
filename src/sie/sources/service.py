@@ -51,6 +51,23 @@ def resolve_adapter(source: dict[str, Any]) -> Any:
     raise AdapterUnavailable(f"no adapter for source key {source_key!r}", code="adapter_unknown")
 
 
+def _load_source_entries(file_path: Path, source_key: str | None = None) -> list[dict[str, Any]]:
+    if not file_path.exists():
+        raise ConfigError(f"source file not found: {file_path}")
+    try:
+        raw = yaml.safe_load(file_path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"invalid YAML in {file_path}: {exc}") from exc
+    entries = raw if isinstance(raw, list) else (raw or {}).get("sources", [])
+    if not isinstance(entries, list) or not entries:
+        raise ConfigError(f"no sources found in {file_path}")
+    if source_key:
+        entries = [entry for entry in entries if isinstance(entry, dict) and entry.get("source_key") == source_key]
+        if not entries:
+            raise BusinessError(f"source {source_key!r} not found in {file_path}")
+    return entries
+
+
 def _validate_source_input(data: dict[str, Any], *, existing_keys: set[str] | None = None) -> dict[str, Any]:
     key = str(data.get("source_key") or "").strip()
     if not key:
@@ -138,19 +155,7 @@ def add_sources_from_file(
     dry_run: bool = False,
 ) -> list[dict[str, Any]]:
     file_path = Path(path)
-    if not file_path.exists():
-        raise ConfigError(f"source file not found: {file_path}")
-    try:
-        raw = yaml.safe_load(file_path.read_text(encoding="utf-8"))
-    except yaml.YAMLError as exc:
-        raise ConfigError(f"invalid YAML in {file_path}: {exc}") from exc
-    entries = raw if isinstance(raw, list) else (raw or {}).get("sources", [])
-    if not isinstance(entries, list) or not entries:
-        raise ConfigError(f"no sources found in {file_path}")
-    if source_key:
-        entries = [entry for entry in entries if isinstance(entry, dict) and entry.get("source_key") == source_key]
-        if not entries:
-            raise BusinessError(f"source {source_key!r} not found in {file_path}")
+    entries = _load_source_entries(file_path, source_key)
     existing = {row["source_key"] for row in sources_repo.list_sources(conn)}
     validated: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -186,6 +191,100 @@ def add_sources_from_file(
             }
             record["id"] = sources_repo.insert_source(conn, record)
             results.append(record)
+    return results
+
+
+def _merged_source_data(existing: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    merged = {
+        "source_key": existing["source_key"],
+        "display_name": existing.get("display_name") or existing["source_key"],
+        "kind": existing.get("kind"),
+        "enabled": bool(existing.get("enabled")),
+        "schedule": existing.get("schedule", existing.get("schedule_json")),
+        "quota_limit": existing.get("quota_limit"),
+        "quota_window_sec": existing.get("quota_window_sec"),
+        "terms_url": existing.get("terms_url"),
+        "allows_automation": bool(existing.get("allows_automation")),
+        "allows_llm": bool(existing.get("allows_llm")),
+        "verified_at": existing.get("verified_at"),
+        "config": existing.get("config") or {},
+    }
+    for field in (
+        "display_name",
+        "kind",
+        "schedule",
+        "quota_limit",
+        "quota_window_sec",
+        "terms_url",
+        "verified_at",
+        "config",
+    ):
+        if field in changes and changes[field] is not None:
+            merged[field] = changes[field]
+    for field in ("allows_automation", "allows_llm"):
+        if field in changes and changes[field] is not None:
+            merged[field] = bool(changes[field])
+    # enabled, last_run_at, next_run_at and create_time deliberately stay unchanged.
+    return merged
+
+
+def update_source(
+    conn,
+    clock: Clock,
+    *,
+    source_key: str,
+    data: dict[str, Any],
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    existing = sources_repo.get_source(conn, source_key)
+    if existing is None:
+        raise BusinessError(f"source not found: {source_key}")
+    normalized = _validate_source_input(_merged_source_data(existing, data))
+    now = clock.now_iso()
+    record = {**existing, **normalized, "update_time": now}
+    if not dry_run:
+        sources_repo.update_source(conn, source_key, normalized, now)
+        record = sources_repo.get_source(conn, source_key) or record
+    return record
+
+
+def update_sources_from_file(
+    conn,
+    clock: Clock,
+    *,
+    path: Path | str,
+    source_key: str | None = None,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    entries = _load_source_entries(Path(path), source_key)
+    prepared: list[tuple[dict[str, Any], dict[str, Any], str]] = []
+    seen: set[str] = set()
+    now = clock.now_iso()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ConfigError("each source entry must be a mapping")
+        key = str(entry.get("source_key") or "").strip()
+        if not key:
+            raise ConfigError("source_key is required")
+        if key in seen:
+            raise BusinessError(f"duplicate source_key in file: {key}")
+        seen.add(key)
+        existing = sources_repo.get_source(conn, key)
+        if existing is None:
+            raise BusinessError(f"source not found: {key}")
+        changes = {k: v for k, v in entry.items() if k not in {"source_key", "enabled"}}
+        if "name" in changes and "display_name" not in changes:
+            changes["display_name"] = changes.pop("name")
+        normalized = _validate_source_input(_merged_source_data(existing, changes))
+        prepared.append((existing, normalized, key))
+    results: list[dict[str, Any]] = []
+    for existing, normalized, key in prepared:
+        record = {**existing, **normalized, "update_time": now}
+        if not dry_run:
+            with transaction(conn):
+                sources_repo.update_source(conn, key, normalized, now)
+            record = sources_repo.get_source(conn, key) or record
+        results.append(record)
     return results
 
 
