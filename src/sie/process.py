@@ -74,7 +74,7 @@ def run_process(
     )
     rows = conn.execute(
         """
-        SELECT n.id, n.body, n.lang, s.source_key
+        SELECT n.id, n.title, n.body, n.lang, s.source_key
         FROM normalized_signals n
         JOIN raw_signals r ON r.id = n.raw_id
         JOIN sources s ON s.id = r.source_id
@@ -84,11 +84,14 @@ def run_process(
     pending = [row for row in rows if int(row["id"]) not in already_processed]
     for row in pending[:limit]:
         signal_id = int(row["id"])
+        title = str(row["title"] or "")
         body = str(row["body"] or "")
         lang = str(row["lang"] or "und")
         source_key = str(row["source_key"] or "")
         tags = evaluate_tags(body, lang, tags_rules)
-        filter_result = filter_signal(body, filters, lang=lang, tags=tags, source_key=source_key)
+        filter_result = filter_signal(
+            body, filters, title=title, lang=lang, tags=tags, source_key=source_key
+        )
         categories = classify_signal(body, lang, classification)
         egrade = derive_egrade(tags)
         if filter_result.status == "rejected":

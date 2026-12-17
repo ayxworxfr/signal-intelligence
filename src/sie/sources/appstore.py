@@ -50,6 +50,7 @@ class AppStoreAdapter:
         if not app_ids:
             return FetchResult(candidates=[], cursor=None)
         max_pages = int(config.get("max_pages") or 1)
+        max_rating = int(config.get("max_rating", 5))
 
         candidates: list[RawCandidate] = []
         seen: set[str] = set()
@@ -72,7 +73,14 @@ class AppStoreAdapter:
                         if len(candidates) >= ctx.limit:
                             break
                         # The first entry in an App Store feed is app metadata, not a review.
-                        if not isinstance(entry.get("im:rating"), dict):
+                        rating_entry = entry.get("im:rating")
+                        if not isinstance(rating_entry, dict):
+                            continue
+                        try:
+                            rating = int(str(rating_entry.get("label")).strip())
+                        except (TypeError, ValueError):
+                            rating = None
+                        if rating is not None and rating > max_rating:
                             continue
                         external_id = _review_external_id(entry)
                         if not external_id:

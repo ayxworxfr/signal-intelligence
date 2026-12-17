@@ -103,7 +103,7 @@ def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
 def test_filter_tag_gate_threshold_combo_and_source_overrides():
     rules = load_all_rules("rules")
     filters = rules["filters"]
-    assert filters.version == "filters-v5"
+    assert filters.version == "filters-v7"
     body = "A sufficiently long commercial signal body for deterministic filter gate tests."
 
     weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
@@ -212,6 +212,53 @@ def test_english_and_chinese_tags_positive_and_negative():
     assert "spending_signal" in unknown_higher.e_grade_reason
 
 
+def test_filter_title_rejections_and_appstore_min_body_length():
+    rules = load_all_rules("rules")
+    filters = rules["filters"]
+    body = "这个软件真的很难用，老是卡顿闪退，客服也找不到人。"
+
+    digest = filter_signal(body, filters, title="8点1氪丨今日热点速览", lang="zh")
+    assert digest.status == "rejected"
+    assert digest.reason == "digest_article"
+
+    advert = filter_signal(body, filters, title="开发者大会开始报名啦", lang="zh")
+    assert advert.status == "rejected"
+    assert advert.reason == "advert_content"
+
+    short = "太卡了老是闪退，客服也找不到人，真的很烦"
+    assert filter_signal(short, filters, lang="zh").reason == "body_too_short"
+    override = filter_signal(short, filters, lang="zh", source_key="appstore_cn")
+    assert override.status == "accepted"
+
+    assert filter_signal(
+        short,
+        filters,
+        title="正常评论标题",
+        lang="zh",
+        source_key="appstore_cn",
+        tags=_gate_tags(),
+    ).reason == "weak_commercial_signal"
+    pain_only = filter_signal(
+        short,
+        filters,
+        title="正常评论标题",
+        lang="zh",
+        source_key="appstore_cn",
+        tags=_gate_tags("pain_signal"),
+    )
+    assert pain_only.status == "accepted"
+
+
+def test_complaint_and_wish_rules_map_to_existing_tags():
+    rules = load_all_rules("rules")
+    text = "这个软件老是闪退，客服也找不到，希望能增加批量导出功能。"
+    tags = {row["tag"]: row for row in evaluate_tags(text, "zh", rules["tags"])}
+    assert tags["pain_signal"]["value"] == "true"
+    assert tags["pain_signal"]["rule_id"] == "complaint_zh"
+    assert tags["workaround_signal"]["value"] == "true"
+    assert tags["workaround_signal"]["rule_id"] == "wish_zh"
+
+
 def test_budget_rules_exclude_financing_and_require_keyword_near_amount():
     rules = load_all_rules("rules")
 
@@ -257,8 +304,8 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v5"
-    assert row["tag_rule_version"] == "tags-v4"
+    assert row["filter_rule_version"] == "filters-v7"
+    assert row["tag_rule_version"] == "tags-v5"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10
     again = run_process(conn, clock=clock, settings=settings, limit=10)

@@ -24,6 +24,7 @@ from sie.reporting.weekly import generate_weekly_report, week_window
 from sie.repositories import analyses as analyses_repo
 from sie.repositories import jobs as jobs_repo
 from sie.repositories import opportunities as opp_repo
+from sie.repositories.reporting import daily_counts
 
 
 def _run_pipeline(conn, clock, settings):
@@ -126,6 +127,25 @@ def test_daily_report_empty_top_opportunities(conn, clock, settings):
     assert "今日暂无通过回验的机会（待分析 0 个包）" in report
     section = _daily_top_section(report)
     assert len(section) <= 12
+
+
+def test_daily_counts_distinct_processed_signals(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    insert_hn_raw(conn, clock, source["id"], external_id="dup-process")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    row = conn.execute("SELECT signal_id, processed_at FROM processing_results").fetchone()
+    conn.execute(
+        """
+        INSERT INTO processing_results (
+          signal_id, filter_status, filter_reason, category_json, e_grade,
+          e_grade_reason, filter_rule_version, tag_rule_version,
+          classification_version, processed_at
+        ) VALUES (?, 'rejected', 'test', '[]', 'E0', 'test', 'filters-old', 'tags-old', 'cls-v1', ?)
+        """,
+        (row["signal_id"], row["processed_at"]),
+    )
+    counts = daily_counts(conn, "2000-01-01T00:00:00Z")
+    assert counts["processing_results"] == 1
 
 
 def test_daily_report_top_opportunities_include_summary_and_first_link(conn, clock, settings):

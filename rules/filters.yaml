@@ -1,8 +1,8 @@
-version: filters-v5
+version: filters-v7
 min_body_length: 10
 min_body_length_by_lang:
   en: 60
-  zh: 40
+  zh: 25
 # Tags eligible to count toward tag_gate. All ten behaviour tags participate;
 # alternative/recurring/urgency are supporting context rather than standalone
 # commercial proof, so the threshold still requires two independent tags.
@@ -36,7 +36,19 @@ tag_gate:
     kr36_rss:
       min_true_tags: 1
       require_all: []
+    appstore_cn:
+      min_body_length: 15
+      min_true_tags: 1
+      require_combo_override: {}
 rules:
+  - id: digest_article
+    field: title
+    pattern: '(8点1氪|早报|晚报|日报|周报|盘点|合集|速览|一览|汇总)'
+    reason: digest_article
+  - id: advert_content
+    field: title
+    pattern: '(招募|报名|展区|峰会|大会|榜单|评选|颁奖)'
+    reason: advert_content
   - id: pure_url
     pattern: '^\s*(?:https?://\S+\s*)+$'
     reason: pure_url

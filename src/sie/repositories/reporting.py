@@ -80,7 +80,12 @@ def daily_counts(conn: sqlite3.Connection, since_iso: str) -> dict[str, int]:
     return {
         "raw_signals": count("raw_signals", "fetched_at"),
         "normalized_signals": count("normalized_signals", "create_time"),
-        "processing_results": count("processing_results", "processed_at"),
+        "processing_results": int(
+            conn.execute(
+                "SELECT COUNT(DISTINCT signal_id) FROM processing_results WHERE processed_at >= ?",
+                (since_iso,),
+            ).fetchone()[0]
+        ),
         "signal_bundles": count("signal_bundles", "create_time"),
         "analyses": count("analyses", "create_time"),
         "pending_jobs": int(conn.execute("SELECT COUNT(*) FROM analysis_jobs WHERE status='pending'").fetchone()[0]),

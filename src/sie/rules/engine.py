@@ -22,6 +22,7 @@ class Rule:
     reason: str | None = None
     categories: list[str] = field(default_factory=list)
     kind: str | None = None
+    target: str = "body"
     patterns: list[str] = field(default_factory=list)
     exclude: str | None = None
     exclude_patterns: list[str] = field(default_factory=list)
@@ -113,6 +114,7 @@ def load_rules(path: Path | str, *, force: bool = False) -> RuleSet:
                 reason=item.get("reason"),
                 categories=list(item.get("categories") or []),
                 kind=item.get("kind"),
+                target=str(item.get("field") or "body"),
                 patterns=[str(p) for p in patterns] if isinstance(patterns, list) else [str(patterns)],
                 exclude=str(exclude) if exclude is not None else None,
                 exclude_patterns=(

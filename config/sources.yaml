@@ -42,7 +42,7 @@
 - source_key: kr36_rss
   display_name: 36氪（RSS）
   kind: feed
-  enabled: true
+  enabled: false
   schedule: {kind: interval, minutes: 240}
   quota_limit: 60
   quota_window_sec: 3600
@@ -54,10 +54,10 @@
     url: https://www.36kr.com/feed
 
 - source_key: appstore_cn
-  display_name: App Store 评论（中国区）
+  display_name: App Store 评论（中国区 商家侧）
   kind: feed
   enabled: true
-  schedule: {kind: interval, minutes: 360}
+  schedule: {kind: interval, minutes: 120}
   quota_limit: 60
   quota_window_sec: 3600
   terms_url: https://www.apple.com/legal/internet-services/itunes/
@@ -65,11 +65,17 @@
   allows_llm: true
   verified_at: "2026-12-17"
   config:
-    official_url: https://itunes.apple.com/cn/rss/customerreviews/page=1/id=414478124/sortby=mostrecent/json
+    official_url: https://itunes.apple.com/cn/rss/customerreviews/page=1/id=869802614/sortby=mostrecent/json
     country: cn
     sortby: mostrecent
-    app_ids: ["414478124"]
+    app_ids:
+      - "869802614"   # 美团外卖商家版 1.86 分 4.8万评（餐饮商家）
+      - "1229469444"  # 拼多多商家版 2.79 分 6.3万评（电商小卖家）
+      - "590217303"   # 千牛 3.89 分 7.9万评（淘宝卖家）
+      - "6504617252"  # 鱼泡直聘 4.26 分 1.4万评（蓝领招工）
+      - "1037725396"  # 华医通 3.52 分（医疗挂号）
     max_pages: 1
+    max_rating: 3     # 只留 1–3 星，5 星好评不含可执行诉求
 
 - source_key: jd_csv
   display_name: 招聘 JD（人工 CSV）

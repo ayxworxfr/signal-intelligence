@@ -162,10 +162,21 @@ def test_sources_yaml_defines_kr36_rss_feed():
     entries = yaml.safe_load((ROOT / "config" / "sources.yaml").read_text(encoding="utf-8"))
     kr36 = next(item for item in entries if item["source_key"] == "kr36_rss")
     assert kr36["kind"] == "feed"
-    assert kr36["enabled"] is True
+    assert kr36["enabled"] is False
     assert kr36["schedule"]["minutes"] == 240
     assert kr36["config"]["url"] == "https://www.36kr.com/feed"
     assert kr36["terms_url"]
+    appstore = next(item for item in entries if item["source_key"] == "appstore_cn")
+    assert appstore["enabled"] is True
+    assert appstore["schedule"]["minutes"] == 120
+    assert appstore["config"]["max_rating"] == 3
+    assert appstore["config"]["app_ids"] == [
+        "869802614",
+        "1229469444",
+        "590217303",
+        "6504617252",
+        "1037725396",
+    ]
 
 
 ATOM_XML = """<?xml version="1.0" encoding="utf-8"?>

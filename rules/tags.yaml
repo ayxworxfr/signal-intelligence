@@ -1,4 +1,4 @@
-version: tags-v4
+version: tags-v5
 rules:
   - id: pain_en
     lang: en
@@ -7,6 +7,10 @@ rules:
   - id: pain_zh
     lang: zh
     pattern: '(痛点|麻烦|头疼|折腾|崩溃|太慢|手工|重复劳动|很累|受不了|难受|难用|出错|浪费时间)'
+    tag: pain_signal
+  - id: complaint_zh
+    lang: zh
+    pattern: '(太麻烦|太累了|卡顿|卡死|闪退|崩溃|老是|每次都要|广告太多|扣费|乱收费|退款|客服|找不到|无法|不能|不支持|难用|鸡肋|白屏|加载不出)'
     tag: pain_signal
 
   - id: spending_en
@@ -63,6 +67,10 @@ rules:
   - id: workaround_zh
     lang: zh
     pattern: '(临时方案|土办法|变通|手工整理|手动复制|用表格|excel|脚本凑合|先用着)'
+    tag: workaround_signal
+  - id: wish_zh
+    lang: zh
+    pattern: '(希望能|建议增加|最好能|需要支持|要是有|能不能加|增加.{0,6}功能|适配.{0,6}(iPad|安卓|鸿蒙)|导出|批量)'
     tag: workaround_signal
 
   - id: recurring_en

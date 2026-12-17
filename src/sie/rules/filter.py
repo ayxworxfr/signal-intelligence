@@ -29,13 +29,27 @@ def filter_signal(
     text: str,
     ruleset: RuleSet,
     *,
+    title: str | None = None,
     lang: str | None = None,
     tags: list[dict] | None = None,
     source_key: str | None = None,
 ) -> FilterResult:
     body = (text or "").strip()
+    source = str(source_key or "").strip()
+    tag_gate = ruleset.meta.get("tag_gate")
+    source_overrides = (
+        tag_gate.get("source_overrides")
+        if isinstance(tag_gate, dict) and isinstance(tag_gate.get("source_overrides"), dict)
+        else {}
+    )
+    source_override = source_overrides.get(source)
     by_lang = ruleset.meta.get("min_body_length_by_lang") or {}
-    if lang and isinstance(by_lang, dict) and lang in by_lang:
+    if isinstance(source_override, dict) and "min_body_length" in source_override:
+        try:
+            min_length = int(source_override["min_body_length"])
+        except (TypeError, ValueError):
+            min_length = int(ruleset.meta.get("min_body_length", 10))
+    elif lang and isinstance(by_lang, dict) and lang in by_lang:
         min_length = int(by_lang[lang])
     else:
         min_length = int(ruleset.meta.get("min_body_length", 10))
@@ -47,15 +61,21 @@ def filter_signal(
     if not has_word:
         return FilterResult(status="rejected", reason="pure_noise", rule_id="pure_noise")
     applicable = ruleset.applicable(None)
-    match = first_match(applicable, body)
-    if match is not None:
-        rule, _, _ = match
-        return FilterResult(status="rejected", reason=rule.reason or rule.id, rule_id=rule.id)
+    title_text = (title or "").strip()
+    for rules_for_field, field_text in (
+        ([rule for rule in applicable if rule.target == "title"], title_text),
+        ([rule for rule in applicable if rule.target != "title"], body),
+    ):
+        if not field_text:
+            continue
+        match = first_match(rules_for_field, field_text)
+        if match is not None:
+            rule, _, _ = match
+            return FilterResult(status="rejected", reason=rule.reason or rule.id, rule_id=rule.id)
     required_tags = [str(tag) for tag in (ruleset.meta.get("require_any_true_tag") or [])]
     if tags is None or not required_tags:
         return FilterResult(status="accepted")
     values = {str(row.get("tag")): str(row.get("value")) for row in tags}
-    tag_gate = ruleset.meta.get("tag_gate")
     if not isinstance(tag_gate, dict):
         # Legacy rule sets without tag_gate keep the original any-true-tag gate.
         known = [values.get(tag) for tag in required_tags if values.get(tag) in {"true", "false"}]
@@ -66,13 +86,8 @@ def filter_signal(
                 rule_id="no_commercial_signal",
             )
         return FilterResult(status="accepted")
-    source = str(source_key or "").strip()
     overrides = tag_gate.get("overrides") if isinstance(tag_gate.get("overrides"), dict) else {}
     configured_min = overrides.get(source, tag_gate.get("default_min_true_tags", 1))
-    source_overrides = (
-        tag_gate.get("source_overrides") if isinstance(tag_gate.get("source_overrides"), dict) else {}
-    )
-    source_override = source_overrides.get(source)
     required_all: list[str] = []
     if isinstance(source_override, dict):
         if "min_true_tags" in source_override:
@@ -97,6 +112,8 @@ def filter_signal(
     if min_true_tags <= 0:
         return FilterResult(status="accepted")
     combos = tag_gate.get("require_combo") if isinstance(tag_gate.get("require_combo"), dict) else {}
+    if isinstance(source_override, dict) and isinstance(source_override.get("require_combo_override"), dict):
+        combos = source_override["require_combo_override"]
     true_count = 0
     for tag in required_tags:
         if values.get(tag) != "true":

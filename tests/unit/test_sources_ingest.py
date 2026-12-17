@@ -364,6 +364,43 @@ def test_appstore_skips_metadata_and_empty_feed(conn, clock, settings):
     assert empty.inserted == 0
 
 
+def test_appstore_filters_reviews_above_max_rating(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        key="appstore_filter",
+        kind="feed",
+        config={"country": "cn", "app_ids": ["123"], "max_rating": 3},
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "feed": {
+                "entry": [
+                    {"im:name": {"label": "App metadata"}},
+                    {"id": {"label": "r5"}, "content": {"label": "five star review body long enough"}, "im:rating": {"label": "5"}},
+                    {"id": {"label": "r4"}, "content": {"label": "four star review body long enough"}, "im:rating": {"label": "4"}},
+                    {"id": {"label": "r3"}, "content": {"label": "three star review body long enough"}, "im:rating": {"label": "3"}},
+                    {"id": {"label": "r1"}, "content": {"label": "one star review body long enough"}, "im:rating": {"label": "1"}},
+                ]
+            }
+        })
+
+    stats = collect_source(
+        conn,
+        source=source,
+        adapter=AppStoreAdapter(),
+        clock=clock,
+        settings=settings,
+        http_client=_client(handler),
+        limit=10,
+    )
+    assert stats.status == "ok"
+    assert stats.inserted == 2
+    raw = conn.execute("SELECT external_id FROM raw_signals ORDER BY external_id").fetchall()
+    assert [row[0] for row in raw] == ["r1", "r3"]
+
+
 def test_github_requires_token_and_sets_accept_header(conn, clock, settings):
     source = make_source(conn, clock, key="github", enabled=False, config={"queries": ["x"]})
     called = {"n": 0}

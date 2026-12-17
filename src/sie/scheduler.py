@@ -177,7 +177,7 @@ def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[
             clock=clock,
             settings=settings,
             window="14d",
-            min_members=3,
+            min_members=2,
         )
         detail = (
             f"processed={proc.processed} bundles={build.singles_created + build.clusters_created}"
@@ -189,7 +189,7 @@ def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[
             clock=clock,
             settings=settings,
             window="30d",
-            min_members=3,
+            min_members=2,
         )
         return "ok", f"bundles={build.singles_created + build.clusters_created}"
     if task_key in {"report_daily", "report_weekly"}:
