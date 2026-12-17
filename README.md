@@ -1,118 +1,357 @@
-# Signal Intelligence Engine (SIE)
+# Signal Intelligence Engine（SIE）
 
-SIE collects public information from a small set of sources, normalizes it, applies deterministic rules, deduplicates and bundles signals, and sends only the useful bundles to a model through a single AI Gateway. Every conclusion in the weekly report can be traced back to a contiguous quote in an original signal.
+SIE 是一个「公开信号 → 可追溯商机线索」的半自动情报系统。
 
-## Requirements
+它会定时采集 Hacker News、Stack Exchange、App Store 评论和人工导入的招聘 JD，先做确定性清洗与打标，再把高价值信号打包交给 DeepSeek 分析，最后产出**每条结论都能回溯到原文引用**的机会候选和日报/周报。
 
-- Python 3.12
-- A writable SQLite database path
-- DeepSeek API key (only needed by `sie analyze` / worker analysis)
-- Optional Telegram bot token and chat id for outbound alerts
+注意：SIE 产出的是**待人工验证的机会假设**，不是自动确认的销售线索。所有机会初始都是 `V0 / candidate`，需要你通过访谈、报价、试点、付款等人工事件逐步推进。
 
-## Install
+---
+
+## 一、系统每天在做什么
+
+```text
+公开来源
+  │  采集 / CSV 导入
+  ▼
+raw_signals → normalized_signals → processing_results
+  │                                    │
+  │                                    ├─ 过滤、分类
+  │                                    ├─ E0–E3 证据等级（程序规则）
+  │                                    └─ 10 个商业行为标签
+  │
+  ▼
+signal_bundles（单条高价值信号 或 相似信号簇）
+  │
+  ▼
+analysis_jobs → AI Gateway（单一入口）→ analyses + evidence_items
+  │                                         │
+  │                                         ├─ Schema 校验
+  │                                         └─ 引用回验：必须能在原文中找到连续原句
+  ▼
+opportunities（机会档案）→ 日报 / 周报 / CLI / Datasette
+```
+
+### 核心等级说明
+
+**E 等级：程序按标签推导，模型不能修改**
+
+| 等级 | 含义 | 触发条件 |
+|---|---|---|
+| E3 | 强商业证据 | 命中预算证据或寻供应商 |
+| E2 | 有花费或替代方案 | 命中花费信号或 workaround，且不是 E3 |
+| E1 | 有痛点 | 命中 pain 信号，且不是 E2/E3 |
+| E0 | 普通信号 | 未命中升级标签 |
+
+**V 等级：只能由人工验证事件推进**
+
+| 等级 | 含义 | 记录命令 |
+|---|---|---|
+| V0 | 候选假设，尚未验证 | 系统自动创建 |
+| V1 | 已访谈 | `--type interview` |
+| V2 | 已拿到报价 | `--type quote --amount ...` |
+| V3 | 已试点 | `--type pilot --amount ...` |
+| V4 | 已付款 | `--type payment --amount ...` |
+
+---
+
+## 二、5 分钟上手
+
+### 1. 安装
+
+要求 Python 3.12。
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 cp .env.example .env
+```
+
+编辑 `.env`，至少填写：
+
+```dotenv
+DEEPSEEK_API_KEY=你的_key
+```
+
+不填 key 也可以采集、处理和生成报告，只是不会进行模型分析。
+
+### 2. 初始化数据库和来源
+
+```bash
 .venv/bin/sie db migrate
+.venv/bin/sie source add --file config/sources.yaml
 ```
 
-`sie db migrate` applies `migrations/001_schema_core.sql`, `002_schema_opportunity.sql`, and `003_internal_scheduler.sql` in filename order. It is idempotent and refuses to continue if an applied migration file changed.
-
-## Configuration
-
-Configuration comes from environment variables and an optional `.env` in the working directory (or the file named by `SIE_ENV_FILE`). Never commit `.env`.
-
-Main variables:
-
-- `SIE_DB_PATH` (default `data/sie.db`)
-- `SIE_BACKUP_DIR` (default `backup`)
-- `SIE_MIGRATIONS_DIR` (optional override for the SQL migrations directory)
-- `DEEPSEEK_API_KEY`, `SIE_MODEL_NAME`, `SIE_MODEL_BASE_URL`
-- `SIE_INPUT_PRICE_PER_MTOK`, `SIE_OUTPUT_PRICE_PER_MTOK`
-- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`, `SIE_MAX_OUTPUT_TOKENS` (default `3000`), `SIE_MAX_JOBS_PER_BUILD` (default `120`, excess bundles stay `backlog`)
-- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
-- `GITHUB_TOKEN` (read-only PAT for the GitHub Search adapter)
-
-## CLI overview
-
-All write commands support `--dry-run`. Exit codes are `0` success, `1` business failure, `2` argument/configuration error.
+查看来源是否添加成功：
 
 ```bash
-sie db migrate [--dry-run]
-sie source add --key hn --file config/sources.yaml
-sie source add --key hn --name "Hacker News" --kind api --schedule '{"kind":"interval","minutes":60}' --terms-url URL --verified-at 2026-12-17 --dry-run
-sie source update --key hn --config '{"queries":["looking for an alternative to"]}'
-sie source list
-sie source enable hn
-sie source disable hn
-sie source test hn
-sie collect --source hn --limit 200
-sie import csv path/to/jd.csv --source jd_csv
-sie process --limit 500
-sie build --window 14d --min-members 3
-sie analyze --limit 20
-sie bundle feedback --bundle-id 1 --label good --note "useful cluster"
-sie bundle merge --into 1 --from 2
-sie bundle split --bundle-id 1 --signal-id 12
-sie opportunity list
-sie opportunity show 1
-sie opportunity event add --opportunity-id 1 --type interview --note "talked to buyer"
-sie report weekly [--week 2026-W51]
-sie report daily
-sie report source-quality
-sie backup [--retain 14] [--verify backup/sie-2026-12-17.db]
-sie health
-sie worker --poll 30
+.venv/bin/sie source list
 ```
 
-## Data model
-
-The 17 business tables follow `docs/SIE-方案设计.md` with one naming adjustment requested for this implementation: timestamp columns that were `created_at` / `updated_at` are named `create_time` / `update_time` throughout. An internal `worker_tasks` table (migration `003`) stores maintenance schedules for the daily pipeline and backup; it is not a business table.
-
-## Worker
-
-`sie worker --poll 30` performs due source collection, scheduled maintenance, analysis queue consumption, and health checks. The internal `worker_tasks` schedule runs `pipeline` every 120 minutes (processing up to 2000 signals and building 14-day bundles), `pipeline_full` daily at 02:20 Asia/Shanghai (30-day bundle rebuild), `backup` at 03:10, `report_daily` at 07:10, and `report_weekly` at 08:10 (skipped unless Monday). Reports are written to `<db directory>/reports/<task_key>-<YYYYMMDD>.md` and sent as a 15-line Telegram summary when Telegram is configured. A systemd unit is provided at `deploy/sie-worker.service` (`Restart=always`, `MemoryMax=1G`). Logs are single-line JSON on stderr/journald with `run_id` and never contain message bodies, tokens, or API keys.
-
-## Tests
+### 3. 先手动跑一遍完整流程（可选）
 
 ```bash
-.venv/bin/pytest -q
+.venv/bin/sie collect --source hn --limit 200
+.venv/bin/sie collect --source stackexchange --limit 200
+.venv/bin/sie process --limit 500
+.venv/bin/sie build --window 14d --min-members 3
+.venv/bin/sie analyze --limit 20
 ```
 
-Tests use temporary SQLite databases, `httpx.MockTransport`, a deterministic fake gateway, and an injected clock. They do not access the network or need real credentials.
-
-## Make targets
+如果使用人工 JD CSV：
 
 ```bash
-make install        # create .venv and install editable package with dev dependencies
-make test           # run pytest
-make lint           # compile-check src and tests
-make migrate        # apply SQL migrations
-make run            # run the resident worker (alias: make worker)
-make docker         # build signal-intelligence:dev
-make docker-run     # build and start the worker container using .env
-make docker-logs    # follow container logs
-make docker-stop    # stop the container
-make clean          # remove build artifacts and Python caches
+.venv/bin/sie import csv path/to/jobs.csv --source jd_csv
 ```
 
-`make` with no target runs `test` and `build`. `POLL`, `IMAGE`, `CONTAINER`, `PYPI_INDEX_URL` and `DEBIAN_MIRROR` can be overridden on the command line.
+### 4. 启动常驻 worker（推荐）
 
-## Docker
+worker 会自动执行：到期来源采集、定时处理/打包、分析队列消费、日报/周报、备份和健康检查。
 
 ```bash
-cp .env.example .env   # fill in secrets
+nohup .venv/bin/sie worker --poll 30 >> data/sie-worker.log 2>&1 &
+echo $! > data/sie-worker.pid
+```
 
-# Use the published image from a v* release tag:
+停止：
+
+```bash
+kill $(cat data/sie-worker.pid)
+```
+
+前台运行（适合调试）：
+
+```bash
+make run
+# 等价于
+.venv/bin/sie worker --poll 30
+```
+
+### 5. 看结果
+
+```bash
+# 今日概览 + 今日机会 Top 3
+.venv/bin/sie report daily
+
+# 本周候选机会（最多 8 条，带证据原文和验证建议）
+.venv/bin/sie report weekly
+
+# 来源质量表
+.venv/bin/sie report source-quality
+
+# 机会列表和详情
+.venv/bin/sie opportunity list
+.venv/bin/sie opportunity show 1
+```
+
+worker 自动生成的报告文件在：
+
+```text
+data/reports/report_daily-YYYYMMDD.md
+data/reports/report_weekly-YYYYMMDD.md
+```
+
+---
+
+## 三、你平时应该怎么用
+
+### 每天
+
+1. 打开或运行 `sie report daily`，看：
+   - 今天采集、处理、分析数量
+   - 待分析任务数
+   - 模型调用次数和费用
+   - 「今日机会 Top 3」
+   - 健康状态
+2. 打开 `sie report weekly`，重点看通过回验的候选机会（最多 8 条）：
+   - 标题、摘要、展示分、机会分
+   - 买家线索
+   - 事实与引用（点击原文链接核对）
+   - 未知项
+   - 建议验证动作
+3. 选取 1–3 个值得跟进的机会，先打开原文确认证据，再执行下一步人工验证。
+
+### 每周
+
+1. 生成或查看周报。
+2. 检查来源质量：哪些来源 E1+、E2+ 占比高，哪些来源噪声大。
+3. 对分析包做反馈（可选）：
+
+```bash
+.venv/bin/sie bundle feedback --bundle-id 1 --label good --note "有用"
+.venv/bin/sie bundle merge --into 1 --from 2
+.venv/bin/sie bundle split --bundle-id 1 --signal-id 12
+```
+
+### 有真实进展时，记录事件推进机会
+
+```bash
+# 已访谈，推进到 V1
+.venv/bin/sie opportunity event add --opportunity-id 1 --type interview --note "聊了 30 分钟，确认有预算"
+
+# 已拿到报价，推进到 V2（quote/pilot/payment 必须带金额）
+.venv/bin/sie opportunity event add --opportunity-id 1 --type quote --amount 3000 --currency USD --note "对方询价"
+
+# 已试点，推进到 V3
+.venv/bin/sie opportunity event add --opportunity-id 1 --type pilot --amount 5000 --currency USD
+
+# 已付款，推进到 V4
+.venv/bin/sie opportunity event add --opportunity-id 1 --type payment --amount 12000 --currency USD
+
+# 手动改状态
+.venv/bin/sie opportunity event add --opportunity-id 1 --type status_change --to-status researching
+```
+
+可用状态：`candidate`、`researching`、`validation`、`pilot`、`active`、`paused`、`rejected`、`stale`。
+
+---
+
+## 四、worker 自动任务时间表
+
+默认时区为 `Asia/Shanghai`：
+
+| 任务 | 频率 | 内容 |
+|---|---|---|
+| 来源采集 | 按来源配置，HN/SE 默认每小时 | 到期的来源自动采集 |
+| `pipeline` | 每 120 分钟 | 处理最多 2000 条信号，构建 14 天窗口分析包 |
+| `pipeline_full` | 每天 02:20 | 30 天窗口全量重建分析包 |
+| `backup` | 每天 03:10 | SQLite 备份，默认保留 14 份 |
+| `report_daily` | 每天 07:10 | 写入日报文件，配置 Telegram 时发送 15 行摘要 |
+| `report_weekly` | 每天 08:10 检查 | 仅周一生成周报 |
+
+采集/处理/打包/分析都受预算和上限保护：
+
+- 日模型调用上限：`SIE_DAILY_CALL_LIMIT`，默认 `200`
+- 月模型费用上限：`SIE_MONTHLY_USD_LIMIT`，默认 `$8`
+- 单次 build 新建任务上限：`SIE_MAX_JOBS_PER_BUILD`，默认 `120`
+- 超出 build 上限的包会标记为 `backlog`，不会进入 `pending`
+
+---
+
+## 五、来源管理
+
+来源配置在 `config/sources.yaml`，当前包含：
+
+- `hn`：Hacker News（启用，短语查询）
+- `stackexchange`：Stack Exchange / Stack Overflow（启用）
+- `appstore_cn`：中国区 App Store 评论（启用）
+- `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
+- `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）
+
+常用命令：
+
+```bash
+.venv/bin/sie source list
+.venv/bin/sie source add --file config/sources.yaml
+.venv/bin/sie source update --file config/sources.yaml
+.venv/bin/sie source update --key hn --config '{"queries":["\"looking for an alternative to\""]}'
+.venv/bin/sie source enable hn
+.venv/bin/sie source disable hn
+.venv/bin/sie source test hn
+```
+
+修改来源配置不会丢失已有启用状态和运行时间字段。
+
+---
+
+## 六、常用命令速查
+
+| 目的 | 命令 |
+|---|---|
+| 应用数据库迁移 | `sie db migrate` |
+| 添加来源 | `sie source add --file config/sources.yaml` |
+| 更新来源 | `sie source update --file config/sources.yaml` |
+| 查看来源 | `sie source list` |
+| 采集单个来源 | `sie collect --source hn --limit 200` |
+| 导入 CSV | `sie import csv data/jd.csv --source jd_csv` |
+| 清洗、打标、过滤 | `sie process --limit 500` |
+| 生成分析包和任务 | `sie build --window 14d --min-members 3` |
+| 消费分析队列 | `sie analyze --limit 20` |
+| 查看机会列表 | `sie opportunity list` |
+| 查看机会详情 | `sie opportunity show <id>` |
+| 记录验证事件 | `sie opportunity event add ...` |
+| 每日报告 | `sie report daily` |
+| 每周报告 | `sie report weekly [--week 2026-W51]` |
+| 来源质量报告 | `sie report source-quality` |
+| 健康检查 | `sie health --no-alert` |
+| 创建/校验备份 | `sie backup [--retain 14] [--verify backup/sie-2026-12-17.db]` |
+| 运行常驻 worker | `sie worker --poll 30` |
+
+所有写命令都支持 `--dry-run`。退出码：`0` 成功，`1` 业务失败，`2` 参数或配置错误。
+
+---
+
+## 七、环境变量
+
+配置文件默认读取项目根目录的 `.env`，也可以通过 `SIE_ENV_FILE` 指定。
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `SIE_DB_PATH` | `data/sie.db` | SQLite 数据库路径 |
+| `SIE_BACKUP_DIR` | `backup` | 备份目录 |
+| `SIE_RULES_DIR` | `rules` | 规则目录 |
+| `SIE_CONFIG_DIR` | `config` | 来源配置目录 |
+| `SIE_PROMPTS_DIR` | `prompts` | Prompt 目录 |
+| `SIE_DISPLAY_TZ` | `Asia/Shanghai` | 展示和报告时区 |
+| `SIE_OPERATOR` | `owner` | 人工事件操作者标识 |
+| `DEEPSEEK_API_KEY` | 无 | AI Gateway 使用的模型密钥 |
+| `SIE_MODEL_NAME` | `deepseek-chat` | 模型名 |
+| `SIE_MODEL_BASE_URL` | `https://api.deepseek.com` | 模型接口地址 |
+| `SIE_INPUT_PRICE_PER_MTOK` | `0.30` | 输入单价（美元/百万 token） |
+| `SIE_OUTPUT_PRICE_PER_MTOK` | `1.20` | 输出单价（美元/百万 token） |
+| `SIE_DAILY_CALL_LIMIT` | `200` | 每日模型调用上限 |
+| `SIE_MONTHLY_USD_LIMIT` | `8.0` | 每月模型费用上限 |
+| `SIE_MAX_INPUT_TOKENS` | `30000` | 单次输入 token 上限 |
+| `SIE_MAX_OUTPUT_TOKENS` | `3000` | 单次输出 token 上限 |
+| `SIE_MAX_JOBS_PER_BUILD` | `120` | 单次 build 最大新建任务数 |
+| `SIE_WORKER_ANALYSIS_BATCH` | `5` | worker 每轮最多分析任务数 |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | 无 | 可选 Telegram 告警与报告摘要 |
+| `GITHUB_TOKEN` | 无 | 可选 GitHub 只读 PAT |
+
+不要把真实 `.env` 提交到 Git。
+
+---
+
+## 八、目录结构
+
+```text
+config/        来源配置（sources.yaml）
+rules/         确定性规则：过滤、打标、分类、快速通道
+prompts/       模型分析 Prompt
+migrations/    数据库迁移 001–004
+src/sie/       核心代码
+tests/         单元测试、集成测试、验收测试
+docs/          方案设计与实施计划
+data/          默认数据库、worker 日志和生成的报告（不提交密钥）
+deploy/        systemd 服务示例
+docker/        容器入口脚本
+```
+
+数据库包含 17 张业务表和内部调度表 `worker_tasks`。所有 `created_at` / `updated_at` 风格字段统一命名为 `create_time` / `update_time`。
+
+---
+
+## 九、部署、Docker 与 Datasette
+
+### systemd
+
+仓库提供 `deploy/sie-worker.service` 示例。生产环境按需修改路径、用户和环境文件后安装。
+
+### Docker / Compose
+
+```bash
+cp .env.example .env
 docker compose pull && docker compose up -d
-
-# Or build the image from the current checkout:
+# 或本地构建
 docker compose build && docker compose up -d
 ```
 
-`make docker` / `make docker-run` are local-build shortcuts for the same image. The container runs `sie worker --poll 30`, applies pending migrations on startup, and stores `/data` (SQLite database) and `/backup` in the named volumes `sie-data` and `sie-backup`. Because `.env.example` uses host-relative paths, override the paths for one-off containers (as `make docker-run` and Compose do):
+容器以 `sie worker --poll 30` 运行，数据卷：
+
+- `sie-data` → `/data`（SQLite 数据库）
+- `sie-backup` → `/backup`（备份）
+
+在容器内执行单次命令示例：
 
 ```bash
 docker run --rm --env-file .env \
@@ -121,15 +360,11 @@ docker run --rm --env-file .env \
   signal-intelligence:dev report weekly
 ```
 
-Set `SIE_AUTO_MIGRATE=0` to skip startup migration handling. The image exposes no HTTP port; use the CLI inside the container or browse a SQLite copy with Datasette (below).
+设置 `SIE_AUTO_MIGRATE=0` 可跳过容器启动时的自动迁移。
 
-## CI
+### Datasette（可选只读浏览器）
 
-`.github/workflows/ci.yml` runs source compilation, the full pytest suite, a Docker image build, and image smoke tests (`--version` and `db migrate`) on pushes to `main`, pull requests, and `v*` tags. Tag pushes also publish `ghcr.io/ayxworxfr/signal-intelligence:<tag>` and `:latest` to GHCR so `docker compose pull` works.
-
-## Datasette
-
-Datasette is an optional read-only browser over the SQLite database. Install it in a separate virtualenv so it is not a runtime dependency:
+Datasette 是独立可选工具，不是运行依赖。建议使用单独虚拟环境：
 
 ```bash
 python3 -m venv /opt/datasette-venv
@@ -138,4 +373,59 @@ python3 -m venv /opt/datasette-venv
   --host 0.0.0.0 --port 8080 --setting sql_time_limit_ms 8000
 ```
 
-The database contains original posts and author names; expose the port only on a trusted network or put authentication in front of it.
+数据库包含原始帖子和作者名，只应在可信网络暴露；对公网开放前请加认证或反向代理。
+
+---
+
+## 十、开发、测试与 CI
+
+```bash
+make install      # 创建 .venv 并安装可编辑包与开发依赖
+make test         # 运行全部 pytest
+make lint         # 编译检查 src 与 tests
+make build        # 编译并打印 CLI 版本
+make migrate      # 应用数据库迁移
+make run          # 前台运行 worker
+```
+
+CI（`.github/workflows/ci.yml`）在 push / PR / tag 时运行源码编译、pytest、Docker 构建和镜像冒烟测试；推送 `v*` tag 时发布 `ghcr.io/ayxworxfr/signal-intelligence:<tag>` 与 `:latest`。
+
+测试使用临时 SQLite、`httpx.MockTransport`、确定性 fake Gateway 和固定时钟，不访问真实网络。
+
+---
+
+## 十一、常见问题
+
+**为什么日报/周报里没有机会？**
+
+- 检查是否有待分析任务：`sie report daily` 中的「待分析任务」
+- 检查模型 key 是否配置
+- 只有通过回验的 `verified` 分析才会进入机会和周报；`needs_review` 不会进入
+- 新采集的信号需要经过 `process → build → analyze` 才会产生机会
+
+**为什么单条包变少了？**
+
+单条包只接受 E3 信号，或命中商业强标签（购买意向、花费、预算、寻供应商）的 E2 信号；其他信号进入簇分析或暂时不打包。
+
+**为什么 build 后很多包变成 backlog？**
+
+单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，优先保留 `priority_key` 最高的任务，其余标记为 `backlog`。可以调大环境变量，或等待下一轮。
+
+**为什么日志里看不到正文？**
+
+日志只记录结构化事件和计数，不记录原始正文、引用、token 或 API key。
+
+**模型费用如何控制？**
+
+- 每日调用数和每月费用达到闸门后不再发起新调用
+- 相同输入相同版本优先命中本地缓存
+- 日报和 `sie report weekly` 都会显示调用次数和费用
+
+**如何备份和恢复？**
+
+```bash
+.venv/bin/sie backup
+.venv/bin/sie backup --verify backup/sie-2026-12-17.db
+```
+
+备份使用 SQLite 在线备份，生成在 `SIE_BACKUP_DIR`；恢复时停止 worker 后用备份文件替换 `SIE_DB_PATH` 并重启。
