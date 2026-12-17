@@ -18,7 +18,13 @@ class HNAdapter:
         if isinstance(queries, str):
             queries = [queries]
         tags = config.get("tags") or ["comment", "story"]
-        tags_param = ",".join(tags) if isinstance(tags, (list, tuple)) else str(tags)
+        if isinstance(tags, (list, tuple)):
+            # Algolia treats comma-separated tags as AND; parentheses select either tag.
+            tags_param = ",".join(str(tag) for tag in tags)
+            if len(tags) > 1:
+                tags_param = f"({tags_param})"
+        else:
+            tags_param = str(tags)
         hits_per_page = int(config.get("hits_per_page") or 50)
         hits_per_page = max(1, min(hits_per_page, 1000, ctx.limit))
         since_ts = ctx.cursor.get("last_created_at_i")

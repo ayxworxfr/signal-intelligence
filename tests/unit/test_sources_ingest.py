@@ -97,6 +97,7 @@ def test_hn_collect_and_duplicates(conn, clock, settings):
 
     def handler(request: httpx.Request) -> httpx.Response:
         count["n"] += 1
+        assert request.url.params["tags"] == "(comment,story)"
         return httpx.Response(
             200,
             json={
