@@ -9,6 +9,7 @@ from sie.repositories import rules as rules_repo
 from sie.repositories import signals as signals_repo
 from sie.rules.classify import classify_signal
 from sie.rules.egrade import derive_egrade
+from sie.rules.engine import RuleSet
 from sie.rules.filter import filter_signal
 from sie.rules.service import load_all_rules
 from sie.rules.tags import TAG_NAMES, evaluate_tags
@@ -69,7 +70,7 @@ def test_filter_and_tag_boundaries():
     noise_tags = evaluate_tags(noise, "en", rules["tags"])
     rejected = filter_signal(noise, rules["filters"], lang="en", tags=noise_tags)
     assert rejected.status == "rejected"
-    assert rejected.reason == "no_commercial_signal"
+    assert rejected.reason == "weak_commercial_signal"
     short = filter_signal("We would pay for a tool.", rules["filters"], lang="en")
     assert short.reason == "body_too_short"
     tags_und = evaluate_tags("plain text", "und", rules["tags"])
@@ -78,6 +79,83 @@ def test_filter_and_tag_boundaries():
     eg = derive_egrade(tags_und)
     assert eg.needs_review is True
     assert eg.e_grade == "E0"
+
+
+def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
+    names = (
+        "pain_signal",
+        "spending_signal",
+        "purchase_intent",
+        "supplier_seeking",
+        "budget_evidence",
+        "workaround_signal",
+        "buyer_identifiable",
+        "alternative_signal",
+        "recurring_signal",
+        "urgency_signal",
+    )
+    return [
+        {"tag": name, "value": "true" if name in true_names else value}
+        for name in names
+    ]
+
+
+def test_filter_tag_gate_threshold_combo_and_source_overrides():
+    rules = load_all_rules("rules")
+    filters = rules["filters"]
+    assert filters.version == "filters-v3"
+    body = "A sufficiently long commercial signal body for deterministic filter gate tests."
+
+    weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
+    assert weak.status == "rejected"
+    assert weak.reason == "weak_commercial_signal"
+
+    combo = filter_signal(body, filters, lang="en", tags=_gate_tags("pain_signal"), source_key="jd_csv")
+    assert combo.status == "rejected"
+    assert combo.reason == "weak_commercial_signal"
+
+    pain_plus_alt = filter_signal(
+        body, filters, lang="en", tags=_gate_tags("pain_signal", "alternative_signal"), source_key="jd_csv"
+    )
+    assert pain_plus_alt.status == "rejected"
+    assert pain_plus_alt.reason == "weak_commercial_signal"
+
+    pain_plus_recurring = filter_signal(
+        body, filters, lang="en", tags=_gate_tags("pain_signal", "recurring_signal"), source_key="jd_csv"
+    )
+    assert pain_plus_recurring.status == "accepted"
+
+    pain_plus_buyer = filter_signal(
+        body, filters, lang="en", tags=_gate_tags("pain_signal", "buyer_identifiable"), source_key="jd_csv"
+    )
+    assert pain_plus_buyer.status == "accepted"
+
+    alt_plus_buyer = filter_signal(
+        body, filters, lang="en", tags=_gate_tags("alternative_signal", "buyer_identifiable"), source_key="jd_csv"
+    )
+    assert alt_plus_buyer.status == "accepted"
+
+    assert filter_signal(body, filters, lang="en", tags=_gate_tags(), source_key="hn").status == "accepted"
+    assert (
+        filter_signal(body, filters, lang="en", tags=_gate_tags("pain_signal"), source_key="stackexchange").status
+        == "accepted"
+    )
+
+
+def test_filter_tag_gate_legacy_meta_falls_back_to_any_true_tag():
+    legacy = RuleSet(
+        version="legacy",
+        rules=[],
+        meta={"require_any_true_tag": ["pain_signal", "buyer_identifiable"]},
+    )
+    body = "A sufficiently long body for legacy filter gate compatibility."
+    zero = filter_signal(body, legacy, lang="en", tags=_gate_tags())
+    assert zero.status == "rejected"
+    assert zero.reason == "no_commercial_signal"
+    one = filter_signal(body, legacy, lang="en", tags=_gate_tags("pain_signal"))
+    assert one.status == "accepted"
+    unknown = [{"tag": name, "value": "unknown"} for name in ("pain_signal", "buyer_identifiable")]
+    assert filter_signal(body, legacy, lang="en", tags=unknown).status == "accepted"
 
 
 def test_english_and_chinese_tags_positive_and_negative():
@@ -137,7 +215,7 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v2"
+    assert row["filter_rule_version"] == "filters-v3"
     assert row["tag_rule_version"] == "tags-v2"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10

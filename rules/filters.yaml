@@ -1,8 +1,11 @@
-version: filters-v2
+version: filters-v3
 min_body_length: 10
 min_body_length_by_lang:
   en: 60
   zh: 40
+# Tags eligible to count toward tag_gate. All ten behaviour tags participate;
+# alternative/recurring/urgency are supporting context rather than standalone
+# commercial proof, so the threshold still requires two independent tags.
 require_any_true_tag:
   - pain_signal
   - spending_signal
@@ -11,6 +14,23 @@ require_any_true_tag:
   - budget_evidence
   - workaround_signal
   - buyer_identifiable
+  - alternative_signal
+  - recurring_signal
+  - urgency_signal
+tag_gate:
+  default_min_true_tags: 2
+  # pain_signal only counts alongside concrete buyer/spend/purchase intent or
+  # recurring/workaround context; pain-only noise does not count.
+  require_combo:
+    pain_signal:
+      - buyer_identifiable
+      - spending_signal
+      - purchase_intent
+      - recurring_signal
+      - workaround_signal
+  overrides:
+    hn: 0
+    stackexchange: 0
 rules:
   - id: pure_url
     pattern: '^\s*(?:https?://\S+\s*)+$'

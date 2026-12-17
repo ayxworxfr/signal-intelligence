@@ -31,7 +31,7 @@ Main variables:
 - `SIE_MIGRATIONS_DIR` (optional override for the SQL migrations directory)
 - `DEEPSEEK_API_KEY`, `SIE_MODEL_NAME`, `SIE_MODEL_BASE_URL`
 - `SIE_INPUT_PRICE_PER_MTOK`, `SIE_OUTPUT_PRICE_PER_MTOK`
-- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`
+- `SIE_DAILY_CALL_LIMIT`, `SIE_MONTHLY_USD_LIMIT`, `SIE_MAX_INPUT_TOKENS`, `SIE_MAX_OUTPUT_TOKENS` (default `3000`)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 - `GITHUB_TOKEN` (read-only PAT for the GitHub Search adapter)
 
@@ -72,7 +72,7 @@ The 17 business tables follow `docs/SIE-方案设计.md` with one naming adjustm
 
 ## Worker
 
-`sie worker --poll 30` performs due source collection, daily maintenance (`process` + `build` at 02:20 Asia/Shanghai and `backup` at 03:10), analysis queue consumption, and health checks. A systemd unit is provided at `deploy/sie-worker.service` (`Restart=always`, `MemoryMax=1G`). Logs are single-line JSON on stderr/journald with `run_id` and never contain message bodies, tokens, or API keys.
+`sie worker --poll 30` performs due source collection, scheduled maintenance, analysis queue consumption, and health checks. The internal `worker_tasks` schedule runs `pipeline` every 120 minutes (processing up to 2000 signals and building 14-day bundles), `pipeline_full` daily at 02:20 Asia/Shanghai (30-day bundle rebuild), `backup` at 03:10, `report_daily` at 07:10, and `report_weekly` at 08:10 (skipped unless Monday). Reports are written to `<db directory>/reports/<task_key>-<YYYYMMDD>.md` and sent as a 15-line Telegram summary when Telegram is configured. A systemd unit is provided at `deploy/sie-worker.service` (`Restart=always`, `MemoryMax=1G`). Logs are single-line JSON on stderr/journald with `run_id` and never contain message bodies, tokens, or API keys.
 
 ## Tests
 
@@ -103,11 +103,15 @@ make clean          # remove build artifacts and Python caches
 
 ```bash
 cp .env.example .env   # fill in secrets
-make docker            # or: docker compose build
-make docker-run        # or: docker compose up -d
+
+# Use the published image from a v* release tag:
+docker compose pull && docker compose up -d
+
+# Or build the image from the current checkout:
+docker compose build && docker compose up -d
 ```
 
-The image runs `sie worker --poll 30`, applies pending migrations on startup, and stores `/data` (SQLite database) and `/backup` in the named volumes `sie-data` and `sie-backup`. Because `.env.example` uses host-relative paths, override the paths for one-off containers (as `make docker-run` and Compose do):
+`make docker` / `make docker-run` are local-build shortcuts for the same image. The container runs `sie worker --poll 30`, applies pending migrations on startup, and stores `/data` (SQLite database) and `/backup` in the named volumes `sie-data` and `sie-backup`. Because `.env.example` uses host-relative paths, override the paths for one-off containers (as `make docker-run` and Compose do):
 
 ```bash
 docker run --rm --env-file .env \
@@ -120,7 +124,7 @@ Set `SIE_AUTO_MIGRATE=0` to skip startup migration handling. The image exposes n
 
 ## CI
 
-`.github/workflows/ci.yml` runs source compilation, the full pytest suite, a Docker image build, and image smoke tests (`--version` and `db migrate`) on pushes to `main` and pull requests.
+`.github/workflows/ci.yml` runs source compilation, the full pytest suite, a Docker image build, and image smoke tests (`--version` and `db migrate`) on pushes to `main`, pull requests, and `v*` tags. Tag pushes also publish `ghcr.io/ayxworxfr/signal-intelligence:<tag>` and `:latest` to GHCR so `docker compose pull` works.
 
 ## Datasette
 

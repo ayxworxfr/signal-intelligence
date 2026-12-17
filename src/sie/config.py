@@ -112,6 +112,7 @@ class Settings:
     daily_call_limit: int = 200
     monthly_usd_limit: float = 8.0
     max_input_tokens: int = 30000
+    max_output_tokens: int = 3000
     http_timeout_sec: float = 20.0
     collect_timeout_sec: float = 900.0
     lease_minutes: int = 10
@@ -208,6 +209,7 @@ def load_settings(
         daily_call_limit=_int_env(merged, "SIE_DAILY_CALL_LIMIT", 200, 0),
         monthly_usd_limit=_float_env(merged, "SIE_MONTHLY_USD_LIMIT", 8.0, 0.0),
         max_input_tokens=_int_env(merged, "SIE_MAX_INPUT_TOKENS", 30000, 1),
+        max_output_tokens=_int_env(merged, "SIE_MAX_OUTPUT_TOKENS", 3000, 256),
         http_timeout_sec=_float_env(merged, "SIE_HTTP_TIMEOUT_SEC", 20.0, 0.1),
         collect_timeout_sec=_float_env(merged, "SIE_COLLECT_TIMEOUT_SEC", 900.0, 0.1),
         lease_minutes=_int_env(merged, "SIE_LEASE_MINUTES", 10, 1),

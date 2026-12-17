@@ -16,6 +16,7 @@ def test_load_settings_defaults(tmp_path, monkeypatch):
     settings = load_settings(env={}, env_file=tmp_path / "missing.env", root=tmp_path)
     assert settings.display_tz == "Asia/Shanghai"
     assert settings.model_name == "deepseek-chat"
+    assert settings.max_output_tokens == 3000
     assert settings.db_path == tmp_path / "data" / "sie.db"
     assert settings.deepseek_api_key is None
     assert "sk-" not in repr(settings).lower()
@@ -41,6 +42,12 @@ def test_invalid_config_values(tmp_path):
         load_settings(env={"SIE_DISPLAY_TZ": "Not/AZone"}, env_file=tmp_path / "x", root=tmp_path)
     with pytest.raises(ConfigError):
         load_settings(env={"SIE_MODEL_BASE_URL": "ftp://bad"}, env_file=tmp_path / "x", root=tmp_path)
+    with pytest.raises(ConfigError):
+        load_settings(env={"SIE_MAX_OUTPUT_TOKENS": "255"}, env_file=tmp_path / "x", root=tmp_path)
+    configured = load_settings(
+        env={"SIE_MAX_OUTPUT_TOKENS": "4096"}, env_file=tmp_path / "x", root=tmp_path
+    )
+    assert configured.max_output_tokens == 4096
 
 
 def test_dotenv_does_not_override_explicit_env(tmp_path):

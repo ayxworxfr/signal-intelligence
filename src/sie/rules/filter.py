@@ -14,12 +14,24 @@ class FilterResult:
     rule_id: str | None = None
 
 
+def _combo_satisfied(values: dict[str, str], tag: str, combos: dict) -> bool:
+    required = combos.get(tag)
+    if not required:
+        return True
+    if isinstance(required, str):
+        required = [required]
+    if not isinstance(required, list):
+        return True
+    return any(values.get(str(other)) == "true" for other in required)
+
+
 def filter_signal(
     text: str,
     ruleset: RuleSet,
     *,
     lang: str | None = None,
     tags: list[dict] | None = None,
+    source_key: str | None = None,
 ) -> FilterResult:
     body = (text or "").strip()
     by_lang = ruleset.meta.get("min_body_length_by_lang") or {}
@@ -39,9 +51,13 @@ def filter_signal(
     if match is not None:
         rule, _, _ = match
         return FilterResult(status="rejected", reason=rule.reason or rule.id, rule_id=rule.id)
-    required_tags = ruleset.meta.get("require_any_true_tag") or []
-    if tags is not None and required_tags:
-        values = {row.get("tag"): row.get("value") for row in tags}
+    required_tags = [str(tag) for tag in (ruleset.meta.get("require_any_true_tag") or [])]
+    if tags is None or not required_tags:
+        return FilterResult(status="accepted")
+    values = {str(row.get("tag")): str(row.get("value")) for row in tags}
+    tag_gate = ruleset.meta.get("tag_gate")
+    if not isinstance(tag_gate, dict):
+        # Legacy rule sets without tag_gate keep the original any-true-tag gate.
         known = [values.get(tag) for tag in required_tags if values.get(tag) in {"true", "false"}]
         if known and not any(values.get(tag) == "true" for tag in required_tags):
             return FilterResult(
@@ -49,6 +65,29 @@ def filter_signal(
                 reason="no_commercial_signal",
                 rule_id="no_commercial_signal",
             )
+        return FilterResult(status="accepted")
+    overrides = tag_gate.get("overrides") if isinstance(tag_gate.get("overrides"), dict) else {}
+    configured_min = overrides.get(str(source_key or "").strip(), tag_gate.get("default_min_true_tags", 1))
+    try:
+        min_true_tags = int(configured_min)
+    except (TypeError, ValueError):
+        min_true_tags = 1
+    if min_true_tags <= 0:
+        return FilterResult(status="accepted")
+    combos = tag_gate.get("require_combo") if isinstance(tag_gate.get("require_combo"), dict) else {}
+    true_count = 0
+    for tag in required_tags:
+        if values.get(tag) != "true":
+            continue
+        if not _combo_satisfied(values, tag, combos):
+            continue
+        true_count += 1
+    if true_count < min_true_tags:
+        return FilterResult(
+            status="rejected",
+            reason="weak_commercial_signal",
+            rule_id="weak_commercial_signal",
+        )
     return FilterResult(status="accepted")
 
 

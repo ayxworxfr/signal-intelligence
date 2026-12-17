@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, time as dt_time
+from pathlib import Path
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
 
 from .bundling import build_bundles
 from .clock import Clock
@@ -13,7 +16,10 @@ from .logging import get_logger, sanitize_error
 from .process import run_process
 from .repositories import sources as sources_repo
 from .repositories import worker_tasks as tasks_repo
+from .reporting.alerts import send_telegram_alert
 from .reporting.backup import create_backup
+from .reporting.daily import generate_daily_report
+from .reporting.weekly import generate_weekly_report
 from .sources.ingest import CollectStats, collect_source
 from .sources.schedule import next_run_at, parse_schedule_json, validate_schedule
 from .sources.service import resolve_adapter
@@ -121,9 +127,51 @@ def run_due_sources(
     return stats
 
 
+def _report_tz(settings: Any) -> ZoneInfo:
+    return ZoneInfo(str(getattr(settings, "display_tz", "Asia/Shanghai") or "Asia/Shanghai"))
+
+
+def _write_report_file(settings: Any, task_key: str, clock: Clock, text: str) -> Path:
+    local_now = clock.now().astimezone(_report_tz(settings))
+    reports_dir = Path(settings.db_path).expanduser().parent / "reports"
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    path = reports_dir / f"{task_key}-{local_now.strftime('%Y%m%d')}.md"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _notify_report(text: str, settings: Any, task_key: str) -> None:
+    if not (
+        getattr(settings, "telegram_bot_token", None)
+        and getattr(settings, "telegram_chat_id", None)
+    ):
+        return
+    summary = "\n".join(text.splitlines()[:15])
+    try:
+        send_telegram_alert(summary, settings)
+    except Exception as exc:
+        # Alert failures must not fail report generation.
+        get_logger().warning("report_alert_failed", task_key=task_key, error=sanitize_error(exc))
+
+
+def _run_report_task(
+    conn, *, task_key: str, clock: Clock, settings: Any
+) -> tuple[str, str | None]:
+    if task_key == "report_weekly":
+        local_now = clock.now().astimezone(_report_tz(settings))
+        if local_now.weekday() != 0:
+            return "skipped", "not monday"
+        text = generate_weekly_report(conn, clock=clock, settings=settings)
+    else:
+        text = generate_daily_report(conn, clock=clock, settings=settings)
+    path = _write_report_file(settings, task_key, clock, text)
+    _notify_report(text, settings, task_key)
+    return "ok", str(path)
+
+
 def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[str, str | None]:
     if task_key == "pipeline":
-        proc = run_process(conn, clock=clock, settings=settings, limit=1000)
+        proc = run_process(conn, clock=clock, settings=settings, limit=2000)
         build = build_bundles(
             conn,
             clock=clock,
@@ -135,6 +183,17 @@ def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[
             f"processed={proc.processed} bundles={build.singles_created + build.clusters_created}"
         )
         return "ok", detail
+    if task_key == "pipeline_full":
+        build = build_bundles(
+            conn,
+            clock=clock,
+            settings=settings,
+            window="30d",
+            min_members=3,
+        )
+        return "ok", f"bundles={build.singles_created + build.clusters_created}"
+    if task_key in {"report_daily", "report_weekly"}:
+        return _run_report_task(conn, task_key=task_key, clock=clock, settings=settings)
     if task_key == "backup":
         result = create_backup(
             conn,
@@ -148,9 +207,6 @@ def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[
 
 def _fresh_task_due_now(schedule: dict[str, Any], clock: Clock) -> bool:
     """For a newly seeded task, decide whether today's scheduled time has passed."""
-    from datetime import datetime, time as dt_time
-    from zoneinfo import ZoneInfo
-
     if schedule.get("kind") != "daily":
         return False
     tz = ZoneInfo(schedule["tz"])

@@ -18,6 +18,7 @@ def test_migrations_create_tables_views_triggers(tmp_path):
         "001_schema_core.sql",
         "002_schema_opportunity.sql",
         "003_internal_scheduler.sql",
+        "004_worker_schedule_and_reports.sql",
     ]
     conn = connect(db_path)
     try:
@@ -48,7 +49,46 @@ def test_migrations_idempotent(tmp_path):
     apply_migrations(db_path)
     second = apply_migrations(db_path)
     assert second.applied == []
-    assert len(second.skipped) == 3
+    assert len(second.skipped) == 4
+
+
+def test_migration_004_schedules_pipeline_reports_and_is_idempotent(tmp_path):
+    db_path = tmp_path / "sie.db"
+    apply_migrations(db_path)
+    conn = connect(db_path)
+    try:
+        rows = {
+            row["task_key"]: dict(row)
+            for row in conn.execute("SELECT * FROM worker_tasks ORDER BY id").fetchall()
+        }
+        assert set(rows) == {
+            "pipeline",
+            "backup",
+            "pipeline_full",
+            "report_daily",
+            "report_weekly",
+        }
+        assert rows["pipeline"]["schedule_json"] == '{"kind":"interval","minutes":120}'
+        assert rows["pipeline"]["next_run_at"] == "1970-01-01T00:00:00Z"
+        assert rows["pipeline_full"]["schedule_json"] == (
+            '{"kind":"daily","at":"02:20","tz":"Asia/Shanghai"}'
+        )
+        assert rows["report_daily"]["schedule_json"] == (
+            '{"kind":"daily","at":"07:10","tz":"Asia/Shanghai"}'
+        )
+        assert rows["report_weekly"]["schedule_json"] == (
+            '{"kind":"daily","at":"08:10","tz":"Asia/Shanghai"}'
+        )
+    finally:
+        conn.close()
+
+    again = apply_migrations(db_path)
+    assert again.applied == []
+    conn = connect(db_path)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM worker_tasks").fetchone()[0] == 5
+    finally:
+        conn.close()
 
 
 def test_migration_failure_rolls_back(tmp_path):

@@ -183,7 +183,7 @@ class AiGateway:
             "messages": resolved_messages,
             "response_format": {"type": "json_object"},
             "temperature": 0,
-            "max_tokens": 2000,
+            "max_tokens": int(getattr(self.settings, "max_output_tokens", 3000)),
             "stream": False,
         }
 

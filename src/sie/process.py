@@ -74,8 +74,10 @@ def run_process(
     )
     rows = conn.execute(
         """
-        SELECT n.id, n.body, n.lang
+        SELECT n.id, n.body, n.lang, s.source_key
         FROM normalized_signals n
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
         ORDER BY n.id
         """
     ).fetchall()
@@ -84,8 +86,9 @@ def run_process(
         signal_id = int(row["id"])
         body = str(row["body"] or "")
         lang = str(row["lang"] or "und")
+        source_key = str(row["source_key"] or "")
         tags = evaluate_tags(body, lang, tags_rules)
-        filter_result = filter_signal(body, filters, lang=lang, tags=tags)
+        filter_result = filter_signal(body, filters, lang=lang, tags=tags, source_key=source_key)
         categories = classify_signal(body, lang, classification)
         egrade = derive_egrade(tags)
         if filter_result.status == "rejected":

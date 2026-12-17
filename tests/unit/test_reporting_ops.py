@@ -12,6 +12,7 @@ from conftest import insert_hn_raw, make_source, valid_model_output
 from sie.analysis.runner import run_analysis_queue
 from sie.bundling import build_bundles
 from sie.clock import FixedClock
+from sie.db import transaction
 from sie.gateway.client import GatewayResult
 from sie.process import run_process
 from sie.reporting.alerts import send_telegram_alert
@@ -202,6 +203,57 @@ def test_backup_create_verify_tamper_and_retention(tmp_path, clock, settings, co
 
     dry = create_backup(conn, clock=clock, backup_dir=tmp_path / "dry", dry_run=True)
     assert dry.path is None and not (tmp_path / "dry").exists()
+
+
+def test_health_unprocessed_backlog_threshold_and_clearance(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    old = "2026-12-17T09:00:00Z"
+    with transaction(conn):
+        conn.executemany(
+            "INSERT INTO raw_signals (source_id, external_id, fetched_at, content_hash, payload_json) "
+            "VALUES (?, ?, ?, 'h', '{}')",
+            [(source["id"], f"old-{i}", old) for i in range(1000)],
+        )
+    at_threshold = {i.code for i in check_health(conn, clock).issues}
+    assert "unprocessed_backlog" not in at_threshold
+
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO raw_signals (source_id, external_id, fetched_at, content_hash, payload_json) "
+            "VALUES (?, ?, ?, 'h', '{}')",
+            (source["id"], "old-over", old),
+        )
+    report = check_health(conn, clock)
+    backlog = next(issue for issue in report.issues if issue.code == "unprocessed_backlog")
+    assert backlog.count == 1001
+    assert "1001 raw signals unprocessed for more than 2h" == backlog.message
+
+    with transaction(conn):
+        conn.execute(
+            """
+            INSERT INTO normalized_signals (
+              raw_id, normalization_version, external_id, body, collected_at,
+              content_hash, create_time
+            )
+            SELECT id, 'norm-v1', external_id, 'processed body', fetched_at,
+                   content_hash, fetched_at
+            FROM raw_signals
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO processing_results (
+              signal_id, filter_status, filter_reason, category_json, e_grade,
+              e_grade_reason, filter_rule_version, tag_rule_version,
+              classification_version, processed_at
+            )
+            SELECT id, 'rejected', 'weak_commercial_signal', '[]', 'E0',
+                   'none', 'filters-v3', 'tags-v2', 'class-v1', '2026-12-17T12:00:00Z'
+            FROM normalized_signals
+            """
+        )
+    cleared = {i.code for i in check_health(conn, clock).issues}
+    assert "unprocessed_backlog" not in cleared
 
 
 def test_health_alert_not_configured_does_not_raise(conn, clock, settings):

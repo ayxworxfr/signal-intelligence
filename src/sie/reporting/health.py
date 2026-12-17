@@ -34,6 +34,7 @@ def check_health(conn, clock: Clock) -> HealthReport:
     now = clock.now()
     since_24h = to_iso(now - timedelta(hours=24))
     six_hours_ago = to_iso(now - timedelta(hours=6))
+    two_hours_ago = to_iso(now - timedelta(hours=2))
     issues: list[HealthIssue] = []
 
     raw_recent = int(
@@ -42,6 +43,30 @@ def check_health(conn, clock: Clock) -> HealthReport:
     if raw_recent == 0:
         issues.append(
             HealthIssue("no_recent_raw_signals", "no new raw signals in the last 24h", raw_recent)
+        )
+
+    backlog = int(
+        conn.execute(
+            """
+            SELECT COUNT(*) FROM raw_signals r
+            WHERE r.fetched_at < ?
+              AND NOT EXISTS (
+                SELECT 1
+                FROM normalized_signals n
+                JOIN processing_results p ON p.signal_id = n.id
+                WHERE n.raw_id = r.id
+              )
+            """,
+            (two_hours_ago,),
+        ).fetchone()[0]
+    )
+    if backlog > 1000:
+        issues.append(
+            HealthIssue(
+                "unprocessed_backlog",
+                f"{backlog} raw signals unprocessed for more than 2h",
+                backlog,
+            )
         )
 
     old_pending = int(

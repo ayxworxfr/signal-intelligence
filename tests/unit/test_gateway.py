@@ -50,7 +50,7 @@ def test_successful_call_records_usage_and_redacts_key(conn, clock, settings):
         body = json.loads(request.content)
         assert body["response_format"] == {"type": "json_object"}
         assert body["temperature"] == 0
-        assert body["max_tokens"] == 2000
+        assert body["max_tokens"] == 3000
         return httpx.Response(
             200,
             json={
@@ -73,6 +73,26 @@ def test_successful_call_records_usage_and_redacts_key(conn, clock, settings):
     assert row["cache_hit"] == 0
     assert row["http_status"] == 200
     assert row["cost_usd"] > 0
+
+
+def test_max_output_tokens_follows_settings(conn, clock, settings):
+    settings.max_output_tokens = 4096
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "{}"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            },
+        )
+
+    gw = _gateway(conn, clock, settings, handler)
+    result = gw.complete_json(job_id=None, task_type="full", input_hash="h-max-out", prompt_text="x")
+    assert result.ok
+    assert seen["body"]["max_tokens"] == 4096
 
 
 def test_retry_429_then_success(conn, clock, settings):
