@@ -7,7 +7,7 @@ import json
 from ..clock import Clock
 from ..db import connect_for_command
 from ..errors import ConfigError
-from ..opportunities.service import add_opportunity_event, get_opportunity_detail
+from ..opportunities.service import add_opportunity_event, get_opportunity_detail, reject_opportunities
 from ..repositories import opportunities as opp_repo
 
 
@@ -28,6 +28,20 @@ def handle_opportunity(args, settings, clock: Clock) -> int:
                         ]
                     )
                 )
+            return 0
+        if action == "reject":
+            raw_ids = str(getattr(args, "ids", "") or "")
+            try:
+                ids = [int(part.strip()) for part in raw_ids.split(",") if part.strip()]
+            except ValueError as exc:
+                raise ConfigError("--ids must be comma-separated integers") from exc
+            result = reject_opportunities(
+                conn,
+                opportunity_ids=ids,
+                clock=clock,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(result.__dict__, ensure_ascii=False))
             return 0
         if action == "show":
             detail = get_opportunity_detail(conn, args.opportunity_id)

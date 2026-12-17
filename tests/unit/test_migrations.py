@@ -19,6 +19,7 @@ def test_migrations_create_tables_views_triggers(tmp_path):
         "002_schema_opportunity.sql",
         "003_internal_scheduler.sql",
         "004_worker_schedule_and_reports.sql",
+        "005_processing_results_dedupe.sql",
     ]
     conn = connect(db_path)
     try:
@@ -49,7 +50,7 @@ def test_migrations_idempotent(tmp_path):
     apply_migrations(db_path)
     second = apply_migrations(db_path)
     assert second.applied == []
-    assert len(second.skipped) == 4
+    assert len(second.skipped) == 5
 
 
 def test_migration_004_schedules_pipeline_reports_and_is_idempotent(tmp_path):

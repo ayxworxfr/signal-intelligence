@@ -288,6 +288,60 @@ def add_opportunity_event(
     )
 
 
+@dataclass
+class RejectResult:
+    opportunity_ids: list[int]
+    bundle_ids: list[int]
+    dry_run: bool = False
+
+
+def reject_opportunities(
+    conn,
+    *,
+    opportunity_ids: list[int],
+    clock: Clock,
+    dry_run: bool = False,
+) -> RejectResult:
+    ids = sorted({int(opportunity_id) for opportunity_id in opportunity_ids})
+    if not ids:
+        raise ConfigError("opportunity ids are required")
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT id FROM opportunities WHERE id IN ({placeholders})",
+        tuple(ids),
+    ).fetchall()
+    found = {int(row["id"]) for row in rows}
+    missing = [opportunity_id for opportunity_id in ids if opportunity_id not in found]
+    if missing:
+        raise BusinessError("opportunity not found: " + ", ".join(str(i) for i in missing))
+    bundle_rows = conn.execute(
+        f"""
+        SELECT DISTINCT a.bundle_id
+        FROM opportunity_signals os
+        JOIN analyses a ON a.id = os.analysis_id
+        WHERE os.opportunity_id IN ({placeholders})
+          AND a.bundle_id IS NOT NULL
+        ORDER BY a.bundle_id
+        """,
+        tuple(ids),
+    ).fetchall()
+    bundle_ids = sorted({int(row["bundle_id"]) for row in bundle_rows})
+    if not dry_run:
+        now = clock.now_iso()
+        with transaction(conn):
+            conn.execute(
+                f"UPDATE opportunities SET status = 'rejected', update_time = ? WHERE id IN ({placeholders})",
+                (now, *ids),
+            )
+            if bundle_ids:
+                bundle_placeholders = ",".join("?" for _ in bundle_ids)
+                conn.execute(
+                    f"UPDATE signal_bundles SET status = 'superseded' WHERE id IN ({bundle_placeholders})",
+                    tuple(bundle_ids),
+                )
+    return RejectResult(opportunity_ids=ids, bundle_ids=bundle_ids, dry_run=dry_run)
+
+
 def get_opportunity_detail(conn, opportunity_id: int) -> dict[str, Any] | None:
     opp = opp_repo.get_opportunity(conn, opportunity_id)
     if opp is None:

@@ -11,6 +11,10 @@ Hard rules:
 - If the bundle has fewer than two independent authors, analysis_confidence must not be "high".
 - Use "low", "medium", or "high" for confidence fields.
 
+- Write finding_summary, facts[].statement and inferences[].statement in the dominant
+  language of the bundle signals (Chinese when the bundle is mostly zh). Quotes stay
+  verbatim in original language; never translate quotes.
+
 Output contract:
 {
   "bundle_id": "string",

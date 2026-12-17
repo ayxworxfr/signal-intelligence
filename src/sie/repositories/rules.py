@@ -25,13 +25,21 @@ def insert_processing(
     tags: list[dict[str, Any]],
 ) -> int | None:
     with transaction(conn):
-        cur = conn.execute(
+        conn.execute(
             """
-            INSERT OR IGNORE INTO processing_results (
+            INSERT INTO processing_results (
               signal_id, filter_status, filter_reason, category_json, e_grade,
               e_grade_reason, filter_rule_version, tag_rule_version,
               classification_version, processed_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(signal_id, filter_rule_version, tag_rule_version) DO UPDATE SET
+              filter_status = excluded.filter_status,
+              filter_reason = excluded.filter_reason,
+              category_json = excluded.category_json,
+              e_grade = excluded.e_grade,
+              e_grade_reason = excluded.e_grade_reason,
+              classification_version = excluded.classification_version,
+              processed_at = excluded.processed_at
             """,
             (
                 signal_id,
@@ -46,17 +54,17 @@ def insert_processing(
                 processed_at,
             ),
         )
-        if cur.rowcount == 0:
-            row = conn.execute(
-                """
-                SELECT id FROM processing_results
-                WHERE signal_id = ? AND filter_rule_version = ?
-                  AND tag_rule_version = ? AND classification_version = ?
-                """,
-                (signal_id, filter_rule_version, tag_rule_version, classification_version),
-            ).fetchone()
-            return int(row["id"]) if row else None
-        processing_id = int(cur.lastrowid)
+        row = conn.execute(
+            """
+            SELECT id FROM processing_results
+            WHERE signal_id = ? AND filter_rule_version = ? AND tag_rule_version = ?
+            """,
+            (signal_id, filter_rule_version, tag_rule_version),
+        ).fetchone()
+        if row is None:
+            return None
+        processing_id = int(row["id"])
+        conn.execute("DELETE FROM signal_tags WHERE processing_id = ?", (processing_id,))
         for tag in tags:
             conn.execute(
                 """
