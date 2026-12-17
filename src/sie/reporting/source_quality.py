@@ -15,14 +15,14 @@ def render_source_quality_markdown(rows: list[dict[str, Any]]) -> str:
     lines = [
         "## 来源质量",
         "",
-        "| 来源 | 运行 | 成功率 | 拉取 | 新增 | 重复 | 有效信号 | E0/E1/E2/E3 | 有效商业信号比例 |",
-        "|---|---:|---:|---:|---:|---:|---:|---|---:|",
+        "| 来源 | 运行 | 成功率 | 拉取 | 新增 | 重复 | 有效信号 | E0/E1/E2/E3 | 有效商业信号比例 | E2+ 占比 |",
+        "|---|---:|---:|---:|---:|---:|---:|---|---:|---:|",
     ]
     for row in rows:
         grades = row["grade_distribution"]
         lines.append(
             "| {key} | {runs} | {rate:.0%} | {fetched} | {inserted} | {duplicate} | {accepted} | "
-            "{e0}/{e1}/{e2}/{e3} | {ratio:.0%} |".format(
+            "{e0}/{e1}/{e2}/{e3} | {ratio:.0%} | {e2_ratio:.0%} |".format(
                 key=row["source_key"],
                 runs=row["runs"],
                 rate=row["success_rate"],
@@ -35,10 +35,11 @@ def render_source_quality_markdown(rows: list[dict[str, Any]]) -> str:
                 e2=grades.get("E2", 0),
                 e3=grades.get("E3", 0),
                 ratio=row["effective_commercial_ratio"],
+                e2_ratio=row["e2_plus_ratio"],
             )
         )
     if not rows:
-        lines.append("| （无来源） | 0 | 0% | 0 | 0 | 0 | 0 | 0/0/0/0 | 0% |")
+        lines.append("| （无来源） | 0 | 0% | 0 | 0 | 0 | 0 | 0/0/0/0 | 0% | 0% |")
     return "\n".join(lines)
 
 

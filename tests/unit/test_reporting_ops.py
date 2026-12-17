@@ -152,8 +152,11 @@ def test_source_quality_and_health(conn, clock, settings):
     assert row["source_key"] == "hn"
     assert row["accepted_signals"] == 1
     assert row["grade_distribution"]["E2"] == 1
+    assert row["effective_commercial_ratio"] == 1.0
+    assert row["e2_plus_ratio"] == 1.0
     md = render_source_quality_markdown(rows)
     assert "hn" in md and "来源质量" in md
+    assert "有效商业信号比例" in md and "E2+ 占比" in md
 
     report = check_health(conn, clock)
     assert report.ok, [i.code for i in report.issues]

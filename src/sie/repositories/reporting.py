@@ -47,6 +47,7 @@ def source_quality_rows(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 grades[row["e_grade"]] = int(row["n"] or 0)
         accepted = sum(grades.values())
         commercial = sum(grades[g] for g in ("E1", "E2", "E3"))
+        e2_plus = grades["E2"] + grades["E3"]
         total_runs = int(runs["runs"] or 0)
         ok_runs = int(runs["ok_runs"] or 0)
         result.append(
@@ -66,6 +67,7 @@ def source_quality_rows(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 "accepted_signals": accepted,
                 "grade_distribution": grades,
                 "effective_commercial_ratio": round(commercial / accepted, 4) if accepted else 0.0,
+                "e2_plus_ratio": round(e2_plus / accepted, 4) if accepted else 0.0,
             }
         )
     return result
