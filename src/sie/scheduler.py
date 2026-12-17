@@ -193,6 +193,18 @@ def run_due_worker_tasks(
             results.append(TaskRunResult(task_key=task_key, status="dry_run"))
             continue
         started = clock.now_iso()
+        next_at = next_run_at(schedule, clock.now())
+        claimed = tasks_repo.claim_due_task(
+            conn,
+            task_key,
+            now_iso=started,
+            started_at=started,
+            next_run_at=next_at,
+            update_time=started,
+        )
+        if not claimed:
+            # Another worker or CLI invocation claimed this task first.
+            continue
         status = "ok"
         error_excerpt: str | None = None
         detail: str | None = None
@@ -202,7 +214,6 @@ def run_due_worker_tasks(
             status = "failed"
             error_excerpt = sanitize_error(exc)
             logger.error("maintenance_task_failed", task_key=task_key, error=error_excerpt)
-        next_at = next_run_at(schedule, clock.now())
         tasks_repo.update_task_runtime(
             conn,
             task_key,

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import time
 
 from conftest import insert_hn_raw, make_source, valid_model_output
-from sie.analysis.runner import run_analysis_queue
+from sie.analysis.runner import LeaseHeartbeat, claim_job, run_analysis_queue
 from sie.bundling import build_bundles
 from sie.gateway.client import GatewayResult
 from sie.process import run_process
@@ -63,13 +64,29 @@ def test_runner_verified_path_writes_analysis_evidence_and_opportunity(conn, clo
     assert opp["status"] == "candidate" and opp["v_grade"] == "V0"
 
 
-def test_runner_validation_failure_retries_three_times_then_needs_review(conn, clock, settings):
+def test_runner_validation_failure_backoff_then_needs_review(conn, clock, settings):
     job, signal_id = prepare_one_job(conn, clock, settings)
     bad = valid_model_output(signal_id)
     bad["evidence_grade"] = "E3"
     gw = FakeGateway([bad, bad, bad])
     stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
-    assert stats.needs_review == 1
+    assert stats.retried == 1
+    assert stats.needs_review == 0
+    assert len(gw.calls) == 1
+    row = jobs_repo.get_job(conn, job["id"])
+    assert row["status"] == "pending"
+    assert row["attempts"] == 1
+    assert row["next_attempt_at"] == "2026-12-17T12:00:05Z"
+
+    clock.advance(seconds=5)
+    stats2 = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats2.retried == 1
+    assert len(gw.calls) == 2
+    assert jobs_repo.get_job(conn, job["id"])["next_attempt_at"] == "2026-12-17T12:00:15Z"
+
+    clock.advance(seconds=10)
+    stats3 = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats3.needs_review == 1
     assert len(gw.calls) == 3
     row = jobs_repo.get_job(conn, job["id"])
     assert row["status"] == "needs_review"
@@ -80,11 +97,19 @@ def test_runner_validation_failure_retries_three_times_then_needs_review(conn, c
     assert conn.execute("SELECT COUNT(*) FROM evidence_items").fetchone()[0] == 0
 
 
+def _drain_with_backoff(conn, clock, settings, gw):
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    for _ in range(2):
+        clock.advance(seconds=float(settings.validation_retry_max_seconds))
+        stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    return stats
+
+
 def test_runner_evidence_failure_becomes_needs_review(conn, clock, settings):
     job, signal_id = prepare_one_job(conn, clock, settings)
     bad = valid_model_output(signal_id, quote="fabricated quote that is definitely not in the original body")
     gw = FakeGateway([bad, bad, bad])
-    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    stats = _drain_with_backoff(conn, clock, settings, gw)
     assert stats.needs_review == 1
     assert conn.execute("SELECT COUNT(*) FROM evidence_items").fetchone()[0] == 0
     assert jobs_repo.get_job(conn, job["id"])["status"] == "needs_review"
@@ -95,9 +120,43 @@ def test_runner_inference_amount_and_single_author_high_confidence_fail(conn, cl
     bad_amount = valid_model_output(signal_id)
     bad_amount["inferences"] = [{"statement": "Their budget is $5000", "basis_signal_ids": [signal_id], "confidence": "medium"}]
     gw = FakeGateway([bad_amount, bad_amount, bad_amount])
-    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    stats = _drain_with_backoff(conn, clock, settings, gw)
     assert stats.needs_review == 1
     assert "amount" in (analyses_repo.list_analyses(conn)[0]["review_reason"] or "") or "budget" in (analyses_repo.list_analyses(conn)[0]["review_reason"] or "")
+
+
+def test_lease_heartbeat_uses_independent_connection_in_thread(conn, clock, settings):
+    job, _ = prepare_one_job(conn, clock, settings)
+    claimed = claim_job(conn, owner="worker-hb", clock=clock, settings=settings)
+    assert claimed is not None
+    heartbeat = LeaseHeartbeat(
+        settings.db_path,
+        job_id=int(job["id"]),
+        owner="worker-hb",
+        clock=clock,
+        interval_seconds=0.05,
+        lease_minutes=10,
+    )
+    heartbeat.start()
+    try:
+        time.sleep(0.15)
+        assert heartbeat._thread is not None and heartbeat._thread.is_alive()
+        clock.advance(seconds=30)
+        expected = clock.now_iso()
+        deadline = time.monotonic() + 2.0
+        row = None
+        while time.monotonic() < deadline:
+            row = jobs_repo.get_job(conn, int(job["id"]))
+            if row and row["heartbeat_at"] == expected:
+                break
+            time.sleep(0.03)
+        assert row is not None
+        assert row["heartbeat_at"] == expected
+        assert row["lease_expires_at"] == "2026-12-17T12:10:30Z"
+        assert heartbeat._thread.is_alive()
+    finally:
+        heartbeat.stop()
+    assert not heartbeat._thread.is_alive()
 
 
 def test_runner_permanent_4xx_fails_without_retry(conn, clock, settings):

@@ -84,8 +84,8 @@ def run_process(
         signal_id = int(row["id"])
         body = str(row["body"] or "")
         lang = str(row["lang"] or "und")
-        filter_result = filter_signal(body, filters)
         tags = evaluate_tags(body, lang, tags_rules)
+        filter_result = filter_signal(body, filters, lang=lang, tags=tags)
         categories = classify_signal(body, lang, classification)
         egrade = derive_egrade(tags)
         if filter_result.status == "rejected":

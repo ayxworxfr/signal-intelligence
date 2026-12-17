@@ -117,6 +117,8 @@ class Settings:
     lease_minutes: int = 10
     heartbeat_seconds: int = 60
     max_attempts: int = 3
+    validation_retry_base_seconds: float = 5.0
+    validation_retry_max_seconds: float = 300.0
     worker_analysis_batch: int = 5
 
     telegram_bot_token: str | None = field(default=None, repr=False)
@@ -211,6 +213,12 @@ def load_settings(
         lease_minutes=_int_env(merged, "SIE_LEASE_MINUTES", 10, 1),
         heartbeat_seconds=_int_env(merged, "SIE_HEARTBEAT_SECONDS", 60, 1),
         max_attempts=_int_env(merged, "SIE_MAX_ATTEMPTS", 3, 1),
+        validation_retry_base_seconds=_float_env(
+            merged, "SIE_VALIDATION_RETRY_BASE_SECONDS", 5.0, 0.0
+        ),
+        validation_retry_max_seconds=_float_env(
+            merged, "SIE_VALIDATION_RETRY_MAX_SECONDS", 300.0, 0.0
+        ),
         worker_analysis_batch=_int_env(merged, "SIE_WORKER_ANALYSIS_BATCH", 5, 1),
         telegram_bot_token=_env(merged, "TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_env(merged, "TELEGRAM_CHAT_ID"),

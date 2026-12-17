@@ -43,7 +43,7 @@ def test_cli_source_import_process_build_report_backup(tmp_path, monkeypatch, ca
     csv_path = tmp_path / "jd.csv"
     csv_path.write_text(
         "external_id,title,body,author_name,source_url\n"
-        "jd1,Analyst,We need an analyst to build a reporting dashboard for our team.,Acme,https://jobs/1\n",
+        "jd1,Analyst,We need an analyst to build a reporting dashboard for our team with a $5000 budget.,Acme,https://jobs/1\n",
         encoding="utf-8",
     )
     assert main(["import", "csv", str(csv_path), "--source", "jd_csv"]) == 0

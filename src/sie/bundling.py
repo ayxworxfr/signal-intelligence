@@ -111,6 +111,13 @@ def _cluster_key(members: list[dict[str, Any]]) -> str:
     return _sha256(f"{category_part}|{text_part}")
 
 
+def _single_bundle_eligible(record: dict[str, Any]) -> bool:
+    """Fast-track singles must carry enough commercial evidence to justify a model call."""
+    if grade_number(str(record.get("e_grade") or "E0")) >= 2:
+        return True
+    return bool(record.get("purchase_intent"))
+
+
 def _create_bundle_and_job(
     conn,
     *,
@@ -128,7 +135,7 @@ def _create_bundle_and_job(
     task_type: str,
     dry_run: bool,
     stats: BuildStats,
-    supersede_key: str | None = None,
+    supersede_ids: list[int] | None = None,
 ) -> int | None:
     times = [_member_time(m) for m in members]
     valid_times = [t for t in times if t]
@@ -137,9 +144,8 @@ def _create_bundle_and_job(
     if dry_run:
         return None
     with transaction(conn):
-        if supersede_key:
-            bundles_repo.supersede_active_cluster(conn, supersede_key)
-            stats.superseded += 1
+        if supersede_ids:
+            stats.superseded += bundles_repo.supersede_bundles(conn, supersede_ids)
         bundle_id = bundles_repo.insert_bundle(
             conn,
             bundle_key=bundle_key,
@@ -203,7 +209,7 @@ def build_bundles(
         records[sid] = record
         body = str(record.get("body") or "")
         lang = str(record.get("lang") or "und")
-        if match_fast_track(body, lang, routing_rules) is not None:
+        if match_fast_track(body, lang, routing_rules) is not None and _single_bundle_eligible(record):
             fast_ids.add(sid)
 
     now = clock.now()
@@ -304,17 +310,22 @@ def build_bundles(
         existing_same = bundles_repo.get_bundle_by_key(conn, bundle_key)
         if existing_same is not None:
             continue
-        active = bundles_repo.active_bundle_for_cluster(conn, cluster_key)
+        overlapping = {
+            int(b["id"]): b
+            for b in bundles_repo.active_overlapping_bundles(conn, member_ids)
+        }
+        active_same = bundles_repo.active_bundle_for_cluster(conn, cluster_key)
+        if active_same is not None:
+            overlapping[int(active_same["id"])] = active_same
         old_member_ids: set[int] = set()
+        for old_bundle in overlapping.values():
+            old_member_ids.update(bundles_repo.get_members(conn, int(old_bundle["id"])))
         task_type = "full"
-        supersede = False
-        if active is not None:
-            old_member_ids = set(bundles_repo.get_members(conn, int(active["id"])))
-            if old_member_ids == set(member_ids):
-                continue
+        supersede = bool(overlapping)
+        supersede_ids = sorted(overlapping)
+        if overlapping:
             new_member_count = len(set(member_ids) - old_member_ids)
             task_type = "incremental" if new_member_count < 3 else "full"
-            supersede = True
         max_grade = "E0"
         for member in members:
             grade = str(member.get("e_grade") or "E0")
@@ -343,14 +354,14 @@ def build_bundles(
                 task_type=task_type,
                 dry_run=False,
                 stats=stats,
-                supersede_key=cluster_key if supersede else None,
+                supersede_ids=supersede_ids,
             )
             stats.clusters_created += 1
         else:
             stats.clusters_created += 1
             stats.jobs_created += 1
             if supersede:
-                stats.superseded += 1
+                stats.superseded += len(supersede_ids)
     return stats
 
 

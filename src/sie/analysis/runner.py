@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import sqlite3
 import threading
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 
-from ..clock import Clock
+from ..clock import Clock, to_iso
+from ..db import connect
 from ..errors import BudgetGateError, ConfigError
 from ..gateway.client import AiGateway, GatewayResult
 from ..logging import get_logger, sanitize_error
@@ -33,25 +37,43 @@ class RunnerStats:
     claimable: int = 0
 
 
+def _connection_file(conn: sqlite3.Connection) -> str | None:
+    for row in conn.execute("PRAGMA database_list").fetchall():
+        if row[1] == "main":
+            return str(row[2]) if row[2] else ":memory:"
+    return None
+
+
 class LeaseHeartbeat:
-    """Background heartbeat thread for a claimed analysis job lease."""
+    """Background heartbeat thread for a claimed analysis job lease.
+
+    SQLite connections cannot be shared across threads by default, so the
+    heartbeat opens (and closes) its own connection inside the worker thread.
+    """
 
     def __init__(
         self,
-        conn,
+        source,
         *,
         job_id: int,
         owner: str,
         clock: Clock,
         interval_seconds: float,
         lease_minutes: int = 10,
+        logger=None,
     ) -> None:
-        self.conn = conn
+        if isinstance(source, (str, os.PathLike)):
+            self.db_path = os.fspath(source)
+            self._fallback_conn = None
+        else:
+            self._fallback_conn = source
+            self.db_path = _connection_file(source)
         self.job_id = job_id
         self.owner = owner
         self.clock = clock
         self.interval = max(float(interval_seconds), 0.01)
         self.lease_minutes = lease_minutes
+        self.logger = logger or get_logger()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -60,24 +82,65 @@ class LeaseHeartbeat:
         self._thread.start()
 
     def _run(self) -> None:
-        while not self._stop.wait(self.interval):
-            try:
-                jobs_repo.heartbeat(
-                    self.conn,
-                    job_id=self.job_id,
-                    owner=self.owner,
-                    now_iso=self.clock.now_iso(),
-                    lease_minutes=self.lease_minutes,
-                )
-            except Exception:
-                # A failed heartbeat must never crash the analysis thread; lease expiry
-                # will make the job reclaimable.
-                return
+        conn = None
+        try:
+            if self.db_path and self.db_path != ":memory:":
+                conn = connect(self.db_path)
+            else:
+                conn = self._fallback_conn
+            while not self._stop.wait(self.interval):
+                try:
+                    updated = jobs_repo.heartbeat(
+                        conn,
+                        job_id=self.job_id,
+                        owner=self.owner,
+                        now_iso=self.clock.now_iso(),
+                        lease_minutes=self.lease_minutes,
+                    )
+                except Exception as exc:
+                    # Keep the analysis thread alive; log without leaking row content.
+                    self.logger.warning(
+                        "lease_heartbeat_failed",
+                        job_id=self.job_id,
+                        error=sanitize_error(exc),
+                    )
+                    return
+                if not updated:
+                    self.logger.warning(
+                        "lease_heartbeat_lost",
+                        job_id=self.job_id,
+                        owner=self.owner,
+                    )
+                    return
+        except Exception as exc:
+            self.logger.warning(
+                "lease_heartbeat_start_failed",
+                job_id=self.job_id,
+                error=sanitize_error(exc),
+            )
+        finally:
+            if conn is not None and conn is not self._fallback_conn:
+                conn.close()
 
     def stop(self) -> None:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=max(self.interval, 1.0) + 1.0)
+
+
+def _retry_delay_seconds(attempts: int, settings) -> float:
+    base = float(getattr(settings, "validation_retry_base_seconds", 5.0))
+    cap = float(getattr(settings, "validation_retry_max_seconds", 300.0))
+    if base <= 0 or cap <= 0:
+        return 0.0
+    return min(base * (2 ** max(attempts - 1, 0)), cap)
+
+
+def _next_retry_at(clock: Clock, attempts: int, settings) -> str:
+    delay = _retry_delay_seconds(attempts, settings)
+    if delay <= 0:
+        return clock.now_iso()
+    return to_iso(clock.now() + timedelta(seconds=delay))
 
 
 def claim_job(conn, *, owner: str, clock: Clock, settings) -> dict | None:
@@ -111,7 +174,7 @@ def _validation_failure(
         jobs_repo.retry_job(
             conn,
             job_id,
-            next_attempt_at=clock.now_iso(),
+            next_attempt_at=_next_retry_at(clock, attempts, settings),
             last_error=sanitize_error(reason, max_len=500),
         )
         return "retried"
@@ -219,12 +282,13 @@ def run_analysis_queue(
             job_id = int(job["id"])
             bundle = bundles_repo.get_bundle(conn, int(job["bundle_id"]))
             heartbeat = LeaseHeartbeat(
-                conn,
+                settings.db_path,
                 job_id=job_id,
                 owner=owner,
                 clock=clock,
                 interval_seconds=settings.heartbeat_seconds,
                 lease_minutes=settings.lease_minutes,
+                logger=logger,
             )
             heartbeat.start()
             try:
@@ -293,7 +357,7 @@ def run_analysis_queue(
                             jobs_repo.retry_job(
                                 conn,
                                 job_id,
-                                next_attempt_at=clock.now_iso(),
+                                next_attempt_at=_next_retry_at(clock, attempts, settings),
                                 last_error=error_code,
                             )
                             stats.retried += 1

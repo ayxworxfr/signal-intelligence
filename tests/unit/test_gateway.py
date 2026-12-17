@@ -49,6 +49,8 @@ def test_successful_call_records_usage_and_redacts_key(conn, clock, settings):
         assert request.headers["authorization"].startswith("Bearer ")
         body = json.loads(request.content)
         assert body["response_format"] == {"type": "json_object"}
+        assert body["temperature"] == 0
+        assert body["max_tokens"] == 2000
         return httpx.Response(
             200,
             json={

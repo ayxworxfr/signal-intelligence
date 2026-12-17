@@ -49,3 +49,27 @@ def update_task_runtime(
             """,
             (next_run_at, last_run_at, last_status, last_error, update_time, task_key),
         )
+
+
+def claim_due_task(
+    conn: sqlite3.Connection,
+    task_key: str,
+    *,
+    now_iso: str,
+    started_at: str,
+    next_run_at: str | None,
+    update_time: str,
+) -> bool:
+    """Atomically claim a due maintenance task by advancing its next run time."""
+    with transaction(conn):
+        cur = conn.execute(
+            """
+            UPDATE worker_tasks
+            SET next_run_at = ?, last_run_at = ?, last_status = 'running',
+                last_error = NULL, update_time = ?
+            WHERE task_key = ?
+              AND (next_run_at IS NULL OR next_run_at <= ?)
+            """,
+            (next_run_at, started_at, update_time, task_key, now_iso),
+        )
+        return cur.rowcount > 0

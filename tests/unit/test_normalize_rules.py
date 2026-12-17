@@ -65,6 +65,13 @@ def test_filter_and_tag_boundaries():
     assert filter_signal("", rules["filters"]).status == "rejected"
     assert filter_signal("hello world this is enough", rules["filters"]).status == "accepted"
     assert filter_signal("https://example.com/only-link", rules["filters"]).status == "rejected"
+    noise = "The weather is lovely today and we enjoyed a long walk through the park with friends."
+    noise_tags = evaluate_tags(noise, "en", rules["tags"])
+    rejected = filter_signal(noise, rules["filters"], lang="en", tags=noise_tags)
+    assert rejected.status == "rejected"
+    assert rejected.reason == "no_commercial_signal"
+    short = filter_signal("We would pay for a tool.", rules["filters"], lang="en")
+    assert short.reason == "body_too_short"
     tags_und = evaluate_tags("plain text", "und", rules["tags"])
     assert len(tags_und) == 10
     assert all(t["value"] == "unknown" for t in tags_und)
@@ -130,8 +137,8 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v1"
-    assert row["tag_rule_version"] == "tags-v1"
+    assert row["filter_rule_version"] == "filters-v2"
+    assert row["tag_rule_version"] == "tags-v2"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10
     again = run_process(conn, clock=clock, settings=settings, limit=10)

@@ -80,6 +80,38 @@ def test_worker_tasks_dry_run_no_writes(conn, clock, settings):
     assert {t["task_key"]: t["next_run_at"] for t in tasks_repo.list_tasks(conn)} == before
 
 
+def test_worker_task_claim_is_atomic(conn, clock, settings):
+    now = "2026-12-17T18:20:00Z"
+    tasks_repo.update_task_runtime(
+        conn,
+        "pipeline",
+        next_run_at=now,
+        last_run_at=None,
+        last_status=None,
+        last_error=None,
+        update_time=now,
+    )
+    assert tasks_repo.claim_due_task(
+        conn,
+        "pipeline",
+        now_iso=now,
+        started_at=now,
+        next_run_at="2026-12-18T18:20:00Z",
+        update_time=now,
+    )
+    assert not tasks_repo.claim_due_task(
+        conn,
+        "pipeline",
+        now_iso=now,
+        started_at=now,
+        next_run_at="2026-12-18T18:20:00Z",
+        update_time=now,
+    )
+    row = tasks_repo.get_task(conn, "pipeline")
+    assert row["last_status"] == "running"
+    assert row["next_run_at"] == "2026-12-18T18:20:00Z"
+
+
 def test_claim_lease_contention_expiry_and_heartbeat(conn, clock, settings):
     source = make_source(conn, clock)
     insert_hn_raw(conn, clock, source["id"], external_id="1")

@@ -182,6 +182,17 @@ def generate_weekly_report(
     lines.append(render_source_quality_markdown(quality_rows))
     lines.append("")
     usage = reporting_repo.usage_summary_between(conn, start_iso, end_iso)
+    ops = reporting_repo.operations_summary_between(conn, start_iso, end_iso)
+    lines.extend(
+        [
+            "## 本周运转",
+            "",
+            f"- 待分析包：{ops['pending_jobs']} 个",
+            f"- 回验未通过：{ops['needs_review']} 个",
+            f"- 模型调用：{usage['calls']} 次，费用 ${float(usage['cost_usd']):.4f}",
+            "",
+        ]
+    )
     lines.extend(
         [
             "## 成本摘要",

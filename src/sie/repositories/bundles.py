@@ -26,6 +26,50 @@ def active_bundle_for_cluster(conn: sqlite3.Connection, cluster_key: str) -> dic
     return dict(row) if row else None
 
 
+def active_overlapping_bundles(
+    conn: sqlite3.Connection, member_ids: list[int]
+) -> list[dict[str, Any]]:
+    """Find active cluster bundles substantially overlapped by a candidate cluster."""
+    ids = sorted({int(sid) for sid in member_ids})
+    if not ids:
+        return []
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"""
+        SELECT b.*, COUNT(*) AS overlap_count
+        FROM signal_bundles b
+        JOIN bundle_members bm ON bm.bundle_id = b.id
+        WHERE b.status = 'active'
+          AND b.cluster_key IS NOT NULL
+          AND bm.signal_id IN ({placeholders})
+        GROUP BY b.id
+        HAVING COUNT(*) >= MIN(
+          3,
+          (SELECT COUNT(*) FROM bundle_members bm2 WHERE bm2.bundle_id = b.id) * 0.5
+        )
+        ORDER BY b.id
+        """,
+        tuple(ids),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def supersede_bundles(conn: sqlite3.Connection, bundle_ids: list[int]) -> int:
+    ids = sorted({int(bid) for bid in bundle_ids})
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    with transaction(conn):
+        cur = conn.execute(
+            f"""
+            UPDATE signal_bundles SET status = 'superseded'
+            WHERE status = 'active' AND id IN ({placeholders})
+            """,
+            tuple(ids),
+        )
+        return int(cur.rowcount or 0)
+
+
 def get_members(conn: sqlite3.Connection, bundle_id: int) -> list[int]:
     rows = conn.execute(
         "SELECT signal_id FROM bundle_members WHERE bundle_id = ? ORDER BY signal_id",

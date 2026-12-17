@@ -80,3 +80,16 @@ The 17 business tables follow `docs/SIE-方案设计.md` with one naming adjustm
 ```
 
 Tests use temporary SQLite databases, `httpx.MockTransport`, a deterministic fake gateway, and an injected clock. They do not access the network or need real credentials.
+
+## Datasette
+
+Datasette is an optional read-only browser over the SQLite database. Install it in a separate virtualenv so it is not a runtime dependency:
+
+```bash
+python3 -m venv /opt/datasette-venv
+/opt/datasette-venv/bin/pip install datasette
+/opt/datasette-venv/bin/datasette data/sie.db \
+  --host 0.0.0.0 --port 8080 --setting sql_time_limit_ms 8000
+```
+
+The database contains original posts and author names; expose the port only on a trusted network or put authentication in front of it.

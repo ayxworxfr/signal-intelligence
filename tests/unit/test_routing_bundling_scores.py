@@ -153,3 +153,80 @@ def test_bundle_feedback_does_not_mutate_bundle(conn, clock, settings):
     split_id = record_bundle_split(conn, clock, bundle_id=bundle["id"], signal_id=bundles_repo.get_members(conn, bundle["id"])[0])
     assert split_id is not None
     assert len(feedback_repo.list_feedback(conn)) == 3
+
+
+def test_merged_cluster_supersedes_all_overlapping_active_bundles(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    a1 = (
+        "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets. "
+        "The billing software offers no automation, so staff retype payment records by hand."
+    )
+    a2 = (
+        "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets. "
+        "The billing software offers no automation, so staff retype payment records by hand daily."
+    )
+    b1 = (
+        "Clinic nurses struggle daily with a clunky scheduling platform that drops patient reminders. "
+        "Front desk coordinators phone each family and rewrite appointment changes onto paper every day."
+    )
+    b2 = (
+        "Clinic nurses struggle daily with a clunky scheduling platform that drops patient reminders. "
+        "Front desk coordinators phone each family and rewrite appointment changes onto paper each day."
+    )
+    rows = [
+        ("a1", a1, "alice"),
+        ("a2", a2, "bob"),
+        ("b1", b1, "carol"),
+        ("b2", b2, "dave"),
+    ]
+    for external_id, body, author in rows:
+        insert_hn_raw(conn, clock, source["id"], external_id=external_id, body=body, author=author)
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    first = build_bundles(conn, clock=clock, settings=settings)
+    assert first.clusters_created == 2
+    active_before = [b for b in bundles_repo.list_bundles(conn) if b["status"] == "active"]
+    assert len(active_before) == 2
+    ids = {
+        row["external_id"]: int(row["nid"])
+        for row in conn.execute(
+            """
+            SELECT r.external_id, n.id AS nid
+            FROM normalized_signals n JOIN raw_signals r ON r.id = n.raw_id
+            WHERE r.source_id = ?
+            """,
+            (source["id"],),
+        ).fetchall()
+    }
+    assert relations_repo.insert_relation(
+        conn,
+        from_signal_id=ids["a2"],
+        to_signal_id=ids["b2"],
+        rel_type="similar_to",
+        score=0.6,
+        algorithm_version="sim-v1",
+        create_time=clock.now_iso(),
+    )
+    second = build_bundles(conn, clock=clock, settings=settings)
+    assert second.clusters_created == 1
+    assert second.superseded == 2
+    active = [b for b in bundles_repo.list_bundles(conn) if b["status"] == "active"]
+    assert len(active) == 1
+    assert set(bundles_repo.get_members(conn, active[0]["id"])) == set(ids.values())
+    for old in active_before:
+        assert bundles_repo.get_bundle(conn, old["id"])["status"] == "superseded"
+
+
+def test_single_bundle_requires_e2_or_purchase_intent(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    insert_hn_raw(
+        conn,
+        clock,
+        source["id"],
+        external_id="e0",
+        body="Our company needs to build an automated invoice integration for our team and internal reporting workflows.",
+        author="alice",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 0
+    assert bundles_repo.list_bundles(conn) == []

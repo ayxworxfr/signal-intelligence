@@ -1,5 +1,16 @@
-version: filters-v1
+version: filters-v2
 min_body_length: 10
+min_body_length_by_lang:
+  en: 60
+  zh: 40
+require_any_true_tag:
+  - pain_signal
+  - spending_signal
+  - purchase_intent
+  - supplier_seeking
+  - budget_evidence
+  - workaround_signal
+  - buyer_identifiable
 rules:
   - id: pure_url
     pattern: '^\s*(?:https?://\S+\s*)+$'

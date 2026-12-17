@@ -47,6 +47,7 @@ def test_weekly_report_content_and_empty(conn, clock, settings, tmp_path):
     empty = generate_weekly_report(conn, clock=clock, settings=settings)
     assert "暂无满足证据标准" in empty
     assert "来源质量" in empty and "成本摘要" in empty
+    assert "本周运转" in empty and "待分析包：0 个" in empty
 
     source, job, sid = _run_pipeline(conn, clock, settings)
     report = generate_weekly_report(conn, clock=clock, settings=settings)
@@ -92,6 +93,18 @@ def test_weekly_report_sorts_and_caps_at_eight(conn, clock, settings):
     assert len(opp_repo.list_opportunities(conn)) == 10
     report = generate_weekly_report(conn, clock=clock, settings=settings)
     assert report.count("### ") == 8
+
+
+def test_weekly_report_explains_pending_queue_without_candidates(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    insert_hn_raw(conn, clock, source["id"], external_id="pending1")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    report = generate_weekly_report(conn, clock=clock, settings=settings)
+    assert "暂无满足证据标准" in report
+    assert "本周运转" in report
+    assert "待分析包：1 个" in report
+    assert "回验未通过：0 个" in report
 
 
 def test_source_quality_and_health(conn, clock, settings):

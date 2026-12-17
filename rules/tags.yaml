@@ -1,4 +1,4 @@
-version: tags-v1
+version: tags-v2
 rules:
   - id: pain_en
     lang: en
@@ -29,11 +29,11 @@ rules:
 
   - id: supplier_seeking_en
     lang: en
-    pattern: '\b(looking for|need|seeking|anyone know)\b[^.\n]{0,40}\b(vendor|supplier|contractor|freelancer|agency|service provider|consultant)\b|\b(who can|can anyone)\b[^.\n]{0,30}\b(build|take on|handle|deliver)\b'
+    pattern: '\b(looking for|looking to|need(?:s|ed)?|seeking|request(?:ing)? for|call for|invite|accepting|anyone know)\b[^.\n]{0,40}\b(vendors?|suppliers?|contractors?|freelancers?|agenc(?:y|ies)|service providers?|consultants?|partners?)\b|\b(who can|can anyone)\b[^.\n]{0,30}\b(build|take on|handle|deliver)\b'
     tag: supplier_seeking
   - id: supplier_seeking_zh
     lang: zh
-    pattern: '(求推荐|谁能|有没有|寻找|需要)[^。！？\n]{0,20}(外包|承接|服务商|供应商|厂家|团队|顾问)'
+    pattern: '(求推荐|谁能|有没有|寻找|需要|征集|招标|询价|招募|公开选聘)[^。！？\n]{0,20}(外包|承接|服务商|供应商|厂家|团队|顾问|投标|报价|合作伙伴)'
     tag: supplier_seeking
 
   - id: budget_en

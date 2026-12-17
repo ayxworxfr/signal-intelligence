@@ -101,6 +101,23 @@ def usage_summary_between(conn: sqlite3.Connection, start_iso: str, end_iso: str
     return dict(row)
 
 
+def operations_summary_between(conn: sqlite3.Connection, start_iso: str, end_iso: str) -> dict[str, int]:
+    pending_jobs = int(
+        conn.execute("SELECT COUNT(*) FROM analysis_jobs WHERE status = 'pending'").fetchone()[0]
+    )
+    needs_review = int(
+        conn.execute(
+            """
+            SELECT COUNT(*) FROM analyses
+            WHERE review_status = 'needs_review'
+              AND create_time >= ? AND create_time < ?
+            """,
+            (start_iso, end_iso),
+        ).fetchone()[0]
+    )
+    return {"pending_jobs": pending_jobs, "needs_review": needs_review}
+
+
 def weekly_candidate_rows(conn: sqlite3.Connection, start_iso: str, end_iso: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """

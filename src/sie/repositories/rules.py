@@ -128,7 +128,13 @@ def accepted_signals_with_rules(conn: sqlite3.Connection) -> list[dict[str, Any]
     rows = conn.execute(
         """
         SELECT n.*, p.id AS processing_id, p.filter_status, p.category_json,
-               p.e_grade, p.e_grade_reason, r.source_id, s.source_key
+               p.e_grade, p.e_grade_reason, r.source_id, s.source_key,
+               EXISTS (
+                 SELECT 1 FROM signal_tags st
+                 WHERE st.processing_id = p.id
+                   AND st.tag = 'purchase_intent'
+                   AND st.value = 'true'
+               ) AS purchase_intent
         FROM normalized_signals n
         JOIN processing_results p ON p.signal_id = n.id
         JOIN raw_signals r ON r.id = n.raw_id
