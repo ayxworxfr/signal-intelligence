@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import httpx
 import pytest
@@ -247,7 +248,7 @@ def test_hn_pagination_does_not_filter_by_previous_page_max(conn, clock, setting
     assert stats.status == "ok"
     assert stats.fetched == 4
     assert [p["page"] for p in seen] == ["0", "1"]
-    assert all("numericFilters" not in params for params in seen)
+    assert all(params["numericFilters"].startswith("created_at_i>") for params in seen)
 
 
 def test_hn_network_error_no_partial_raw(conn, clock, settings):
@@ -309,6 +310,121 @@ def test_source_test_failure_warns_without_disabling(conn, clock, settings):
     result = run_source_test(conn, clock, source_key="hn", settings=settings, http_client=_client(handler))
     assert result.ok is False
     assert sources_repo.get_source(conn, "hn")["enabled"] == 1
+
+
+def test_hn_since_filter_uses_max_of_14_days_and_cursor(conn, clock, settings):
+    source = make_source(conn, clock, config={"queries": ["q1"], "tags": ["comment"], "hits_per_page": 2})
+    seen: list[dict] = []
+    ts = {"value": int(time.time()) - 3600}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        seen.append(params)
+        return httpx.Response(200, json={"hits": [
+            {"objectID": "1", "comment_text": "body", "created_at_i": ts["value"]},
+        ], "nbPages": 1})
+
+    collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    assert seen[0]["numericFilters"].startswith("created_at_i>")
+
+    seen.clear()
+    collect_source(conn, source=source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    # cursor (now - 1h) is newer than now - 14d, so it wins
+    assert int(seen[0]["numericFilters"].split(">")[1]) == ts["value"]
+
+    seen.clear()
+    old_source = make_source(conn, clock, key="hn_old", config={"queries": ["q1"], "tags": ["comment"], "hits_per_page": 2})
+    ts["value"] = int(time.time()) - 20 * 24 * 3600
+    collect_source(conn, source=old_source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    seen.clear()
+    before = int(time.time()) - 14 * 24 * 3600
+    collect_source(conn, source=old_source, adapter=HNAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=10)
+    after = int(time.time()) - 14 * 24 * 3600
+    assert before <= int(seen[0]["numericFilters"].split(">")[1]) <= after
+
+
+def test_hn_fallback_query_runs_when_phrase_query_is_sparse(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        config={
+            "queries": ["rare phrase"],
+            "fallback_queries": [{"query": "", "tags": ["ask_hn"]}],
+            "tags": ["comment"],
+            "hits_per_page": 2,
+        },
+    )
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        seen.append(params)
+        if params["tags"] == "ask_hn":
+            return httpx.Response(200, json={"hits": [
+                {"objectID": "10", "title": "Ask HN: one", "created_at_i": 200},
+                {"objectID": "11", "title": "Ask HN: two", "created_at_i": 201},
+            ], "nbPages": 1})
+        return httpx.Response(200, json={"hits": [
+            {"objectID": "1", "comment_text": "sparse hit", "created_at_i": 100},
+        ], "nbPages": 1})
+
+    stats = collect_source(
+        conn,
+        source=source,
+        adapter=HNAdapter(),
+        clock=clock,
+        settings=settings,
+        http_client=_client(handler),
+        limit=10,
+    )
+    assert stats.status == "ok"
+    assert stats.inserted == 3
+    assert len(seen) == 2
+    assert seen[1]["query"] == ""
+    assert seen[1]["tags"] == "ask_hn"
+
+
+def test_stackexchange_restarts_at_page_one_and_increments_cursor(conn, clock, settings):
+    source = make_source(
+        conn,
+        clock,
+        key="stackexchange",
+        config={"sites": ["stackoverflow"], "queries": ["alt"], "pagesize": 2},
+    )
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        seen.append(params)
+        page = int(params.get("page", "1"))
+        fromdate = int(params.get("fromdate", "0"))
+        if fromdate <= 1700000003:
+            if page == 1:
+                items = [
+                    {"question_id": 10, "link": "https://se/10", "creation_date": 1700000000},
+                    {"question_id": 11, "link": "https://se/11", "creation_date": 1700000001},
+                ]
+                return httpx.Response(200, json={"items": items, "has_more": True})
+            return httpx.Response(200, json={"items": [
+                {"question_id": 12, "link": "https://se/12", "creation_date": 1700000002},
+                {"question_id": 13, "link": "https://se/13", "creation_date": 1700000003},
+            ], "has_more": False})
+        return httpx.Response(200, json={"items": [
+            {"question_id": 14, "link": "https://se/14", "creation_date": 1700000004},
+            {"question_id": 15, "link": "https://se/15", "creation_date": 1700000005},
+        ], "has_more": False})
+
+    first = collect_source(conn, source=source, adapter=StackExchangeAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=4)
+    assert first.inserted == 4
+    assert first.cursor == {"last_creation_date": 1700000003, "page": 2}
+
+    seen.clear()
+    second = collect_source(conn, source=source, adapter=StackExchangeAdapter(), clock=clock, settings=settings, http_client=_client(handler), limit=4)
+    assert second.inserted == 2
+    assert second.duplicate == 0
+    assert second.cursor == {"last_creation_date": 1700000005, "page": 1}
+    assert [p["page"] for p in seen] == ["1"]
+    assert all(int(p["fromdate"]) == 1700000004 for p in seen)
 
 
 def test_stackexchange_pagination_and_quota_partial(conn, clock, settings):

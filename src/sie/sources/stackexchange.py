@@ -26,9 +26,14 @@ class StackExchangeAdapter:
         seen: set[str] = set()
         partial_reason: str | None = None
         error_count = 0
-        last_page = 0
-        last_query: str | None = None
+        last_page: int | None = None
         max_creation_date: int | None = None
+        if ctx.cursor.get("last_creation_date") is not None:
+            try:
+                max_creation_date = int(ctx.cursor["last_creation_date"])
+            except (TypeError, ValueError):
+                max_creation_date = None
+        fromdate = max_creation_date + 1 if max_creation_date is not None else None
         exhausted = False
 
         try:
@@ -37,14 +42,7 @@ class StackExchangeAdapter:
                     if len(candidates) >= ctx.limit:
                         exhausted = True
                         break
-                    same_cursor = ctx.cursor.get("query") == query
-                    page = int(ctx.cursor.get("page") or 1) if same_cursor else 1
-                    if same_cursor and ctx.cursor.get("last_creation_date"):
-                        try:
-                            existing_date = int(ctx.cursor["last_creation_date"])
-                            max_creation_date = max(max_creation_date or existing_date, existing_date)
-                        except (TypeError, ValueError):
-                            pass
+                    page = 1
                     while len(candidates) < ctx.limit:
                         remaining = ctx.limit - len(candidates)
                         params: dict[str, object] = {
@@ -56,8 +54,8 @@ class StackExchangeAdapter:
                             "page": page,
                             "pagesize": min(page_size, remaining),
                         }
-                        if same_cursor and ctx.cursor.get("last_creation_date"):
-                            params["fromdate"] = int(ctx.cursor["last_creation_date"])
+                        if fromdate is not None:
+                            params["fromdate"] = fromdate
                         response = ctx.http.get_json(base_url, params=params)
                         if not isinstance(response.data, dict):
                             raise AdapterError("invalid Stack Exchange response", code="invalid_response")
@@ -102,7 +100,6 @@ class StackExchangeAdapter:
                                 )
                             )
                         last_page = page
-                        last_query = query
                         has_more = bool(response.data.get("has_more"))
                         if quota_remaining is not None and int(quota_remaining) <= 0:
                             partial_reason = "quota_exhausted"
@@ -125,10 +122,8 @@ class StackExchangeAdapter:
             partial_reason = exc.code
 
         cursor: dict[str, object] = {}
-        if last_page:
-            cursor["page"] = last_page + 1
-        if last_query is not None:
-            cursor["query"] = last_query
+        if last_page is not None:
+            cursor["page"] = last_page
         if max_creation_date is not None:
             cursor["last_creation_date"] = max_creation_date
         return FetchResult(

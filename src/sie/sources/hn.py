@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timezone
 
 from ..errors import AdapterError
@@ -18,38 +19,69 @@ class HNAdapter:
         if isinstance(queries, str):
             queries = [queries]
         tags = config.get("tags") or ["comment", "story"]
-        if isinstance(tags, (list, tuple)):
-            # Algolia treats comma-separated tags as AND; parentheses select either tag.
-            tags_param = ",".join(str(tag) for tag in tags)
-            if len(tags) > 1:
-                tags_param = f"({tags_param})"
-        else:
-            tags_param = str(tags)
+
+        def _tags_param(value: object) -> str:
+            if isinstance(value, (list, tuple)):
+                # Algolia treats comma-separated tags as AND; parentheses select either tag.
+                joined = ",".join(str(tag) for tag in value)
+                return f"({joined})" if len(value) > 1 else joined
+            return str(value)
+
+        def _query_specs() -> list[tuple[str, str]]:
+            specs: list[tuple[str, str]] = []
+            for item in queries:
+                if isinstance(item, dict):
+                    specs.append((str(item.get("query") or ""), _tags_param(item.get("tags") or tags)))
+                else:
+                    specs.append((str(item), _tags_param(tags)))
+            fallback_queries = config.get("fallback_queries") or []
+            if isinstance(fallback_queries, (str, dict)):
+                fallback_queries = [fallback_queries]
+            for item in fallback_queries:
+                if isinstance(item, dict):
+                    specs.append(
+                        (
+                            str(item.get("query") or ""),
+                            _tags_param(item.get("tags") or ["ask_hn"]),
+                        )
+                    )
+                else:
+                    specs.append((str(item), _tags_param(["ask_hn"])))
+            return specs
+
         hits_per_page = int(config.get("hits_per_page") or 50)
         hits_per_page = max(1, min(hits_per_page, 1000, ctx.limit))
-        since_ts = ctx.cursor.get("last_created_at_i")
-        if ctx.since and not since_ts:
+        cursor_ts = ctx.cursor.get("last_created_at_i")
+        if not isinstance(cursor_ts, int):
+            cursor_ts = None
+        since_ts: int | None = None
+        if ctx.since:
             try:
                 since_ts = int(datetime.fromisoformat(ctx.since.replace("Z", "+00:00")).timestamp())
             except ValueError:
                 since_ts = None
-        since_filter = since_ts if isinstance(since_ts, int) else None
+        floor_ts = int(time.time()) - 14 * 24 * 3600
+        if cursor_ts is not None:
+            since_filter = max(floor_ts, cursor_ts)
+        elif since_ts is not None:
+            since_filter = max(floor_ts, since_ts)
+        else:
+            since_filter = floor_ts
 
         candidates: list[RawCandidate] = []
         seen: set[str] = set()
         partial_reason: str | None = None
         error_count = 0
-        max_created_at_i: int | None = since_ts if isinstance(since_ts, int) else None
-        page = 0
+        max_created_at_i: int | None = cursor_ts
         last_success_page = -1
-        exhausted = False
 
         try:
-            for query in queries:
+            for query, tags_param in _query_specs():
                 if len(candidates) >= ctx.limit:
                     break
                 page = 0
-                while len(candidates) < ctx.limit and not exhausted:
+                query_exhausted = False
+                while len(candidates) < ctx.limit and not query_exhausted:
                     remaining = ctx.limit - len(candidates)
                     params: dict[str, object] = {
                         "query": query,
@@ -57,8 +89,7 @@ class HNAdapter:
                         "hitsPerPage": min(hits_per_page, remaining),
                         "page": page,
                     }
-                    if since_filter is not None:
-                        params["numericFilters"] = f"created_at_i>{int(since_filter)}"
+                    params["numericFilters"] = f"created_at_i>{int(since_filter)}"
                     response = ctx.http.get_json(base_url, params=params)
                     if not isinstance(response.data, dict):
                         raise AdapterError("invalid HN response", code="invalid_response")
@@ -99,15 +130,15 @@ class HNAdapter:
                         added_this_page += 1
                     last_success_page = page
                     if len(hits) < params["hitsPerPage"]:
-                        exhausted = True
+                        query_exhausted = True
                         break
                     if added_this_page == 0:
-                        exhausted = True
+                        query_exhausted = True
                         break
                     nb_pages = response.data.get("nbPages")
                     page += 1
                     if isinstance(nb_pages, int) and page >= nb_pages:
-                        exhausted = True
+                        query_exhausted = True
         except RequestLimitError as exc:
             partial_reason = exc.reason
         except DeadlineExceeded:
