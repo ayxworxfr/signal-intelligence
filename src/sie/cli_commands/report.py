@@ -27,7 +27,12 @@ def handle_report(args, settings, clock: Clock) -> int:
         elif kind == "daily":
             text = generate_daily_report(conn, clock=clock, settings=settings)
         elif kind == "explainer":
-            text = generate_explainer_report(conn, clock=clock, settings=settings)
+            text = generate_explainer_report(
+                conn,
+                clock=clock,
+                settings=settings,
+                limit=getattr(args, "limit", 5),
+            )
         elif kind == "source-quality":
             rows = build_source_quality(conn)
             text = render_source_quality_markdown(rows) + "\n"

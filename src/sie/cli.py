@@ -162,6 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     rd.add_argument("--output", default=None)
     rd.add_argument("--dry-run", action="store_true")
     re = report_sub.add_parser("explainer")
+    re.add_argument("--limit", type=int, default=5)
     re.add_argument("--output", default=None)
     re.add_argument("--dry-run", action="store_true")
     rq = report_sub.add_parser("source-quality")
