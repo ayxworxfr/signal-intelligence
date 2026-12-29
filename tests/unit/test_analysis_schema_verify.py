@@ -92,6 +92,13 @@ def test_quote_offset_whitespace_and_lengths():
     assert verify_quote(body, quote, "en")[0]
     assert verify_quote(body, "short", "en")[0] is False
     assert verify_quote("tiny body", "tiny body", "en")[0]
+    # Punctuation and whitespace differences are normalized before substring matching.
+    punctuated = "We would pay $400/month, and it's too slow."
+    assert find_quote_offset(punctuated, "We would pay $400/month and it's too slow") == 0
+    assert verify_quote(punctuated, "We would pay $400/month and it's too slow", "en")[0]
+    zh_body = "我们愿意付费，因为手工对账太慢。"
+    assert find_quote_offset(zh_body, "我们愿意付费因为手工对账太慢") == 0
+    assert verify_quote(zh_body, "我们愿意付费因为手工对账太慢", "zh")[0]
 
 
 def test_verify_six_checks(conn, clock):
@@ -116,7 +123,7 @@ def test_verify_six_checks(conn, clock):
     bad = valid_model_output(signal_id, quote="this text does not appear in the body at all")
     assert not verify_output(conn, bad, bundle_id).ok
 
-    # 4. quote length 14 and 201; 15 and 200 pass
+    # 4. quote length 9 and 201; 10 and 200 pass
     base = "a" * 300
     long_signal, long_bundle = setup_signal(conn, clock, body=base, external_id="sig3", bundle_key="bk3", source_key="gh")
 
@@ -127,10 +134,10 @@ def test_verify_six_checks(conn, clock):
         output["commercial_evidence"] = {k: [] for k in ("spending", "budget", "purchase_intent", "supplier_seeking", "workaround")}
         return output
 
-    short_quote = base[:14]
+    short_quote = base[:9]
     assert not verify_output(conn, minimal(short_quote), long_bundle).ok
-    exact15 = base[:15]
-    assert verify_output(conn, minimal(exact15), long_bundle).ok
+    exact10 = base[:10]
+    assert verify_output(conn, minimal(exact10), long_bundle).ok
     two_hundred = base[:200]
     assert verify_output(conn, minimal(two_hundred), long_bundle).ok
     too_long = base[:201]

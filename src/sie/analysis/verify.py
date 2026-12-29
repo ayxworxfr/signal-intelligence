@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -9,7 +10,7 @@ from ..normalize import detect_language
 from .schema import AnalysisOutput, Evidence, output_as_dict, parse_output
 
 COMMERCIAL_KEYS = ("spending", "budget", "purchase_intent", "supplier_seeking", "workaround")
-MIN_QUOTE_LEN = 15
+MIN_QUOTE_LEN = 10
 MAX_QUOTE_LEN = 200
 
 
@@ -20,28 +21,21 @@ class VerifyResult:
     evidence_items: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _ignorable_char(ch: str) -> bool:
+    if ch.isspace():
+        return True
+    return unicodedata.category(ch).startswith("P")
+
+
 def _normalize_with_map(text: str) -> tuple[str, list[int]]:
-    """Collapse whitespace to single spaces and map normalized chars to original offsets."""
+    """Drop whitespace and punctuation and map normalized chars to original offsets."""
     out: list[str] = []
     mapping: list[int] = []
-    i = 0
-    n = len(text)
-    while i < n:
-        ch = text[i]
-        if ch.isspace():
-            start = i
-            while i < n and text[i].isspace():
-                i += 1
-            if out:  # strip leading whitespace
-                out.append(" ")
-                mapping.append(start)
+    for index, ch in enumerate(text):
+        if _ignorable_char(ch):
             continue
         out.append(ch)
-        mapping.append(i)
-        i += 1
-    while out and out[-1] == " ":
-        out.pop()
-        mapping.pop()
+        mapping.append(index)
     return "".join(out), mapping
 
 
@@ -125,11 +119,11 @@ def verify_output(
             return VerifyResult(False, f"signal {signal_id} does not belong to bundle {bundle_id}")
         body = str(row["body"] or "")
         signal_lang = row["lang"] or detect_language(body)
-        # 3. quote is a contiguous substring after whitespace normalization
+        # 3. quote is a contiguous substring after whitespace/punctuation normalization
         offset = find_quote_offset(body, quote)
         if offset is None:
             return VerifyResult(False, f"quote is not a substring of signal {signal_id}")
-        # 4. length 15-200, or original body length when shorter
+        # 4. length 10-200, or original body length when shorter
         quote_length = len(quote.strip())
         body_length = len(body.strip())
         min_required = min(MIN_QUOTE_LEN, body_length)

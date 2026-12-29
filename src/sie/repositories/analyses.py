@@ -115,6 +115,15 @@ def get_analysis(conn: sqlite3.Connection, analysis_id: int) -> dict[str, Any] |
     return dict(row) if row else None
 
 
+def mark_analysis_explainer(conn: sqlite3.Connection, analysis_id: int) -> None:
+    """Tag a verified content-only analysis as explainer without schema changes."""
+    with transaction(conn):
+        conn.execute(
+            "UPDATE analyses SET review_reason = 'explainer' WHERE id = ? AND review_status = 'verified'",
+            (analysis_id,),
+        )
+
+
 def list_analyses(conn: sqlite3.Connection, review_status: str | None = None) -> list[dict[str, Any]]:
     if review_status:
         rows = conn.execute(

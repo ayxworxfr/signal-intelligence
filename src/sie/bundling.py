@@ -280,7 +280,7 @@ def build_bundles(
     clock: Clock,
     settings: Any,
     window: str | int = "14d",
-    min_members: int = 3,
+    min_members: int = 2,
     dry_run: bool = False,
 ) -> BuildStats:
     window_days = parse_window_days(window)

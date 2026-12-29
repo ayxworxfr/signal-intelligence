@@ -119,6 +119,9 @@ def test_report_daily_task_writes_file_updates_runtime_and_alerts(conn, settings
     report_path = settings.db_path.parent / "reports" / "report_daily-20261221.md"
     assert report_path.exists()
     assert report_path.read_text(encoding="utf-8").startswith("# SIE 日报 2026-12-21")
+    explainer_path = settings.db_path.parent / "reports" / "report_explainer-20261221.md"
+    assert explainer_path.exists()
+    assert explainer_path.read_text(encoding="utf-8").startswith("# SIE Explainer 摘要 2026-12-21")
     task = tasks_repo.get_task(conn, "report_daily")
     assert task["last_status"] == "ok"
     assert task["last_run_at"] == clock.now_iso()

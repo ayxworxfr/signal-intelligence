@@ -129,14 +129,14 @@ def test_cluster_requires_three_members_or_two_authors(conn, clock, settings):
     from sie.relations import run_similarity
 
     run_similarity(conn, clock)
-    stats = build_bundles(conn, clock=clock, settings=settings)
+    stats = build_bundles(conn, clock=clock, settings=settings, min_members=3)
     assert stats.clusters_created == 0
 
     # Same two-author setup would qualify; verify independent author counting.
     insert_hn_raw(conn, clock, source["id"], external_id="p3", body=body + " Extra detail.", author="other")
     run_process(conn, clock=clock, settings=settings, limit=10)
     run_similarity(conn, clock)
-    stats2 = build_bundles(conn, clock=clock, settings=settings)
+    stats2 = build_bundles(conn, clock=clock, settings=settings, min_members=3)
     assert stats2.clusters_created == 1
 
 

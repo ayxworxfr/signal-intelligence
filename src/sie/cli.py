@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     # build
     build = sub.add_parser("build", help="routing, bundling, and analysis job creation")
     build.add_argument("--window", default="14d")
-    build.add_argument("--min-members", type=int, default=3)
+    build.add_argument("--min-members", type=int, default=2)
     build.add_argument("--dry-run", action="store_true")
 
     # analyze
@@ -161,6 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
     rd = report_sub.add_parser("daily")
     rd.add_argument("--output", default=None)
     rd.add_argument("--dry-run", action="store_true")
+    re = report_sub.add_parser("explainer")
+    re.add_argument("--output", default=None)
+    re.add_argument("--dry-run", action="store_true")
     rq = report_sub.add_parser("source-quality")
     rq.add_argument("--dry-run", action="store_true")
 

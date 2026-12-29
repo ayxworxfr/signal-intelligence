@@ -94,7 +94,7 @@ DEEPSEEK_API_KEY=你的_key
 .venv/bin/sie collect --source hn --limit 200
 .venv/bin/sie collect --source stackexchange --limit 200
 .venv/bin/sie process --limit 500
-.venv/bin/sie build --window 14d --min-members 3
+.venv/bin/sie build --window 14d --min-members 2
 .venv/bin/sie analyze --limit 20
 ```
 
@@ -240,6 +240,8 @@ data/reports/report_weekly-YYYYMMDD.md
 - `appstore_cn`：中国区 App Store 商家侧评论（启用，1–3 星差评）
 - `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
 - `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）
+- `saastr_rss`、`nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`：机会模式 RSS 资讯源（`saastr_rss` 因 403 封禁默认关闭）
+- 每个来源通过 `route: demand|content` 标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。
 
 常用命令：
 
@@ -293,7 +295,7 @@ SIE_DATASET=test .venv/bin/sie report daily
 | 采集单个来源 | `sie collect --source hn --limit 200` |
 | 导入 CSV | `sie import csv data/jd.csv --source jd_csv` |
 | 清洗、打标、过滤 | `sie process --limit 500` |
-| 生成分析包和任务 | `sie build --window 14d --min-members 3` |
+| 生成分析包和任务 | `sie build --window 14d --min-members 2` |
 | 消费分析队列 | `sie analyze --limit 20` |
 | 查看机会列表 | `sie opportunity list` |
 | 查看机会详情 | `sie opportunity show <id>` |

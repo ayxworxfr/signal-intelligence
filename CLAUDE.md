@@ -30,7 +30,7 @@ make run          # 前台运行 worker（sie worker --poll 30）
 .venv/bin/sie collect --source hn --limit 200
 .venv/bin/sie import csv path/to/jobs.csv --source jd_csv
 .venv/bin/sie process --limit 500
-.venv/bin/sie build --window 14d --min-members 3
+.venv/bin/sie build --window 14d --min-members 2
 .venv/bin/sie analyze --limit 20
 .venv/bin/sie report daily
 .venv/bin/sie report weekly
@@ -111,7 +111,7 @@ sources
 
 ## 来源与数据集隔离
 
-- 来源定义在 `config/sources.yaml`。当前启用：`hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，以及机会模式 RSS 源 `saastr_rss`、`nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`；`kr36_rss` 与 `github` 默认关闭，`github` 需要 `GITHUB_TOKEN`。
+- 来源定义在 `config/sources.yaml`。当前启用：`hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，以及机会模式 RSS 源 `nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`；`saastr_rss`（Cloudflare 403）、`kr36_rss`（feed 缺 pubDate）与 `github`（需 `GITHUB_TOKEN`）默认关闭。每个来源带 `route: demand|content`，存于 `config_json`（不新增列/迁移）；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
 - 新增来源适配器时实现 `fetch(ctx) -> FetchResult` 和 `probe(ctx)`，必须使用 `ctx.http`（走统一预算和 deadline），用 `ctx.limit` 截断候选，捕获 `RequestLimitError`/`DeadlineExceeded`/`AdapterError` 并设置 `partial_reason`。然后在 `sources/service.py::resolve_adapter` 注册分支。
 - 适配器产生的 `RawCandidate.payload` 应能被 `normalize.py` 的通用字段（`external_id`、`title`、`body`、`source_url`、`published_at`、`metadata` 等）正确消费；`url` 用于原始追溯。
 - `sources.kind == 'csv'` 是人工来源，调度器会自动跳过，只能用 `sie import csv` 导入。启用来源必须有 `terms_url` 和 `verified_at`。
@@ -129,9 +129,9 @@ sources
 - 预算闸门（`gateway/budget.py`）：默认日调用上限 200、月费用上限 `$8`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。
 - HTTP 429/5xx/网络超时重试最多 3 次（间隔 2/4/8 秒）；其余 4xx 不重试。失败请求也写 `ai_usage`。
 - 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 在 `prompts/analysis_v1.txt`，输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
-- 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 是原文连续子串、长度 15–200、type 与 field_path 匹配、语言匹配等）。
+- 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 经空白与标点归一化后是原文连续子串、长度 10–200、type 与 field_path 匹配、语言匹配等）。
 - 校验失败会按 `SIE_MAX_ATTEMPTS` 重试并退避；最终失败写 `needs_review`，不会写 `evidence_items`，也不会进入机会。
-- 只有 `review_status='verified'` 的分析能通过 `opportunities/service.py` 创建/匹配机会；人工验证事件才能推进 V 等级（quote/pilot/payment 必须带金额）。
+- 只有 `review_status='verified'` 且 bundle 含 `route=demand` 成员的分析能通过 `opportunities/service.py` 创建/匹配机会；纯 content 包标记 explainer；人工验证事件才能推进 V 等级（quote/pilot/payment 必须带金额）。
 - 单条包规则：E3 直接可出单条包；E2 必须命中 `purchase_intent`/`spending_signal`/`budget_evidence`/`supplier_seeking` 之一；其余信号进入簇聚合或等待。单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，低优先级包置 `backlog`，不进入 pending。
 - 不要在日志里输出原文正文、引用、prompt、token 或 API key；`logging.py` 会过滤敏感字段并做错误文本脱敏。
 

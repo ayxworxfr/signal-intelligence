@@ -108,10 +108,20 @@ def _validate_source_input(data: dict[str, Any], *, existing_keys: set[str] | No
     config = data.get("config") or {}
     if not isinstance(config, dict):
         raise ConfigError("source config must be a mapping")
+    config = dict(config)
+    route_raw = data.get("route") if data.get("route") is not None else config.get("route")
+    route: str | None = None
+    if route_raw is not None:
+        route = str(route_raw).strip().lower()
+        if route not in {"demand", "content"}:
+            raise ConfigError("source route must be demand or content")
+        # Persisted inside config_json: no schema migration / new column required.
+        config["route"] = route
     return {
         "source_key": key,
         "display_name": display_name,
         "kind": kind,
+        "route": route,
         "enabled": enabled,
         "schedule": schedule,
         "schedule_json": json.dumps(schedule, ensure_ascii=False, sort_keys=True),
@@ -224,6 +234,12 @@ def _merged_source_data(existing: dict[str, Any], changes: dict[str, Any]) -> di
     ):
         if field in changes and changes[field] is not None:
             merged[field] = changes[field]
+    if "route" in changes and changes["route"] is not None:
+        merged["route"] = changes["route"]
+    existing_config = existing.get("config") if isinstance(existing.get("config"), dict) else {}
+    merged_config = merged.get("config") if isinstance(merged.get("config"), dict) else {}
+    if "route" not in changes and merged_config.get("route") is None and existing_config.get("route") is not None:
+        merged["config"] = {**merged_config, "route": existing_config["route"]}
     for field in ("allows_automation", "allows_llm"):
         if field in changes and changes[field] is not None:
             merged[field] = bool(changes[field])

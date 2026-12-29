@@ -1,6 +1,7 @@
 - source_key: hn
   display_name: Hacker News
   kind: api
+  route: demand
   enabled: true
   schedule: {kind: interval, minutes: 60}
   quota_limit: 500
@@ -24,6 +25,7 @@
 - source_key: stackexchange
   display_name: Stack Exchange
   kind: api
+  route: demand
   enabled: true
   schedule: {kind: interval, minutes: 60}
   quota_limit: 300
@@ -44,6 +46,7 @@
 - source_key: kr36_rss
   display_name: 36氪（RSS）
   kind: feed
+  route: content
   enabled: false
   schedule: {kind: interval, minutes: 240}
   quota_limit: 60
@@ -58,6 +61,7 @@
 - source_key: appstore_cn
   display_name: App Store 评论（中国区 商家侧）
   kind: feed
+  route: demand
   enabled: true
   schedule: {kind: interval, minutes: 120}
   quota_limit: 60
@@ -82,6 +86,7 @@
 - source_key: jd_csv
   display_name: 招聘 JD（人工 CSV）
   kind: csv
+  route: demand
   enabled: true
   schedule: {kind: daily, at: "02:20", tz: Asia/Shanghai}
   terms_url: https://www.ccgp.gov.cn/
@@ -95,6 +100,7 @@
 - source_key: github
   display_name: GitHub Issues
   kind: api
+  route: demand
   enabled: false
   schedule: {kind: interval, minutes: 60}
   quota_limit: 30
@@ -113,7 +119,8 @@
 - source_key: saastr_rss
   display_name: SaaStr
   kind: feed
-  enabled: true
+  route: content
+  enabled: false
   schedule: {kind: interval, minutes: 240}
   quota_limit: 30
   quota_window_sec: 3600
@@ -127,6 +134,7 @@
 - source_key: nichepursuits_rss
   display_name: Niche Pursuits
   kind: feed
+  route: content
   enabled: true
   schedule: {kind: interval, minutes: 720}
   quota_limit: 30
@@ -141,6 +149,7 @@
 - source_key: lenny_rss
   display_name: Lenny's Newsletter
   kind: feed
+  route: content
   enabled: true
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
@@ -155,6 +164,7 @@
 - source_key: woshipm_rss
   display_name: 人人都是产品经理
   kind: feed
+  route: content
   enabled: true
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
@@ -169,6 +179,7 @@
 - source_key: huxiu_rss
   display_name: 虎嗅
   kind: feed
+  route: content
   enabled: true
   schedule: {kind: interval, minutes: 480}
   quota_limit: 40

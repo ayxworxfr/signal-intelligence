@@ -60,25 +60,25 @@ def make_source(
     display_name: str | None = None,
     config: dict | None = None,
     schedule: dict | None = None,
+    route: str | None = None,
 ):
-    return add_source(
-        conn,
-        clock,
-        data={
-            "source_key": key,
-            "display_name": display_name or key.upper(),
-            "kind": kind,
-            "enabled": enabled,
-            "schedule": schedule or {"kind": "interval", "minutes": 60},
-            "quota_limit": 500,
-            "quota_window_sec": 3600,
-            "terms_url": "https://example.test/terms",
-            "verified_at": "2026-12-17",
-            "allows_automation": True,
-            "allows_llm": True,
-            "config": config or {},
-        },
-    )
+    data = {
+        "source_key": key,
+        "display_name": display_name or key.upper(),
+        "kind": kind,
+        "enabled": enabled,
+        "schedule": schedule or {"kind": "interval", "minutes": 60},
+        "quota_limit": 500,
+        "quota_window_sec": 3600,
+        "terms_url": "https://example.test/terms",
+        "verified_at": "2026-12-17",
+        "allows_automation": True,
+        "allows_llm": True,
+        "config": config or {},
+    }
+    if route is not None:
+        data["route"] = route
+    return add_source(conn, clock, data=data)
 
 
 def insert_hn_raw(

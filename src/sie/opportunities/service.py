@@ -159,6 +159,32 @@ def _find_similar_opportunity(
     return best
 
 
+def _bundle_source_routes(conn, bundle_id: int) -> set[str]:
+    """Return the configured route (demand/content) for each source in a bundle."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT s.config_json
+        FROM bundle_members bm
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
+        WHERE bm.bundle_id = ?
+        """,
+        (int(bundle_id),),
+    ).fetchall()
+    routes: set[str] = set()
+    for row in rows:
+        try:
+            config = json.loads(row["config_json"] or "{}")
+        except (json.JSONDecodeError, TypeError):
+            config = {}
+        route = "demand"
+        if isinstance(config, dict) and config.get("route") is not None:
+            route = str(config.get("route")).strip().lower() or "demand"
+        routes.add(route)
+    return routes
+
+
 def match_analysis_to_opportunities(
     conn,
     *,
@@ -179,6 +205,12 @@ def match_analysis_to_opportunities(
     if bundle is None:
         return []
     member_ids = bundles_repo.get_members(conn, int(bundle["id"]))
+    # "How do we know where the money is": content-only bundles are explainers and
+    # must not create opportunities; any demand-route member unlocks normal matching.
+    routes = _bundle_source_routes(conn, int(bundle["id"]))
+    if not any(route == "demand" for route in routes):
+        analyses_repo.mark_analysis_explainer(conn, analysis_id)
+        return []
     evidence = analyses_repo.list_evidence_for_analysis(conn, analysis_id)
     tags = _aggregate_tags(conn, member_ids)
     hypotheses = output.get("opportunity_hypotheses") or []

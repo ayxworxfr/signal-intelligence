@@ -21,6 +21,8 @@ def source_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
         data["config"] = json.loads(data.get("config_json") or "{}")
     except json.JSONDecodeError:
         data["config"] = {}
+    if isinstance(data["config"], dict) and data["config"].get("route") is not None:
+        data["route"] = data["config"]["route"]
     return data
 
 

@@ -8,6 +8,7 @@ from ..clock import Clock
 from ..db import connect_for_command
 from ..errors import ConfigError
 from ..reporting.daily import generate_daily_report
+from ..reporting.explainer import generate_explainer_report
 from ..reporting.source_quality import build_source_quality, render_source_quality_markdown
 from ..reporting.weekly import generate_weekly_report
 
@@ -25,6 +26,8 @@ def handle_report(args, settings, clock: Clock) -> int:
             )
         elif kind == "daily":
             text = generate_daily_report(conn, clock=clock, settings=settings)
+        elif kind == "explainer":
+            text = generate_explainer_report(conn, clock=clock, settings=settings)
         elif kind == "source-quality":
             rows = build_source_quality(conn)
             text = render_source_quality_markdown(rows) + "\n"

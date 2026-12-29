@@ -19,6 +19,7 @@ from .repositories import worker_tasks as tasks_repo
 from .reporting.alerts import send_telegram_alert
 from .reporting.backup import create_backup
 from .reporting.daily import generate_daily_report
+from .reporting.explainer import generate_explainer_report
 from .reporting.weekly import generate_weekly_report
 from .sources.ingest import CollectStats, collect_source
 from .sources.schedule import next_run_at, parse_schedule_json, validate_schedule
@@ -164,6 +165,8 @@ def _run_report_task(
         text = generate_weekly_report(conn, clock=clock, settings=settings)
     else:
         text = generate_daily_report(conn, clock=clock, settings=settings)
+        explainer_text = generate_explainer_report(conn, clock=clock, settings=settings)
+        _write_report_file(settings, "report_explainer", clock, explainer_text)
     path = _write_report_file(settings, task_key, clock, text)
     _notify_report(text, settings, task_key)
     return "ok", str(path)
