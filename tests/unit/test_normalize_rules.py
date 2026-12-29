@@ -103,7 +103,7 @@ def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
 def test_filter_tag_gate_threshold_combo_and_source_overrides():
     rules = load_all_rules("rules")
     filters = rules["filters"]
-    assert filters.version == "filters-v7"
+    assert filters.version == "filters-v8"
     body = "A sufficiently long commercial signal body for deterministic filter gate tests."
 
     weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
@@ -304,8 +304,8 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v7"
-    assert row["tag_rule_version"] == "tags-v5"
+    assert row["filter_rule_version"] == "filters-v8"
+    assert row["tag_rule_version"] == "tags-v6"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10
     again = run_process(conn, clock=clock, settings=settings, limit=10)

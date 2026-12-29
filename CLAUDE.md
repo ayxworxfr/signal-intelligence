@@ -100,7 +100,7 @@ sources
 ## 规则与 E 等级
 
 - 标签、过滤、分类和快速通道的配置都在 `rules/`，版本号写在 YAML 顶部。
-- 当前版本：`tags-v5`、`filters-v7`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
+- 当前版本：`tags-v6`、`filters-v8`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
 - `filters.yaml` 默认要求至少 2 个有效标签；`pain_signal` 必须搭配买家/花费/购买/重复/变通等标签；`hn` 和 `stackexchange` 的 `tag_gate` 为 0。
 - `filters.yaml` 的 `source_overrides` 支持按来源覆盖 `min_true_tags`、`min_body_length`、`require_all` 以及 `require_combo_override`。当前 `kr36_rss` 按资讯源处理（命中任意 1 个有效商业标签即可），但默认关闭；`appstore_cn` 为商家侧评论，最短 15 字、1 个有效标签即可放行，并放宽 `pain_signal` 的 combo 限制。`cebpub` 未接入，不要保留死配置。
 - 规则可用 `exclude` 正则做同句排除：匹配命中后若所在句子也命中 `exclude`，该规则不生效并继续尝试后续规则/匹配。`budget_*` 规则用它在出现融资/轮次/估值等词时跳过，避免融资新闻被判为预算证据。
@@ -111,7 +111,7 @@ sources
 
 ## 来源与数据集隔离
 
-- 来源定义在 `config/sources.yaml`。当前启用：`hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`；`kr36_rss` 与 `github` 默认关闭，`github` 需要 `GITHUB_TOKEN`。
+- 来源定义在 `config/sources.yaml`。当前启用：`hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，以及机会模式 RSS 源 `saastr_rss`、`nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`；`kr36_rss` 与 `github` 默认关闭，`github` 需要 `GITHUB_TOKEN`。
 - 新增来源适配器时实现 `fetch(ctx) -> FetchResult` 和 `probe(ctx)`，必须使用 `ctx.http`（走统一预算和 deadline），用 `ctx.limit` 截断候选，捕获 `RequestLimitError`/`DeadlineExceeded`/`AdapterError` 并设置 `partial_reason`。然后在 `sources/service.py::resolve_adapter` 注册分支。
 - 适配器产生的 `RawCandidate.payload` 应能被 `normalize.py` 的通用字段（`external_id`、`title`、`body`、`source_url`、`published_at`、`metadata` 等）正确消费；`url` 用于原始追溯。
 - `sources.kind == 'csv'` 是人工来源，调度器会自动跳过，只能用 `sie import csv` 导入。启用来源必须有 `terms_url` 和 `verified_at`。

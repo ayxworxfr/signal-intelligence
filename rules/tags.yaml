@@ -1,4 +1,4 @@
-version: tags-v5
+version: tags-v6
 rules:
   - id: pain_en
     lang: en
@@ -108,3 +108,11 @@ rules:
     lang: zh
     pattern: '(替代|取代|换个|迁移|不用|换成|竞品)'
     tag: alternative_signal
+  - id: revenue_zh
+    lang: zh
+    pattern: '(月入|收入|营收|流水|客单价|付费转化|订阅数|复购)[^。！？\n]{0,20}(\d|万|元|美元)'
+    tag: spending_signal
+  - id: monetize_intent_zh
+    lang: zh
+    pattern: '(怎么变现|如何收费|定价策略|接单|报价|外包|想赚钱|付费用户)'
+    tag: purchase_intent

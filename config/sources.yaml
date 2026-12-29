@@ -109,3 +109,73 @@
     queries:
       - '"looking for a tool" in:title,body'
     per_page: 50
+
+- source_key: saastr_rss
+  display_name: SaaStr
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 240}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://www.saastr.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-29"
+  config:
+    url: https://www.saastr.com/feed/
+
+- source_key: nichepursuits_rss
+  display_name: Niche Pursuits
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 720}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://www.nichepursuits.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-29"
+  config:
+    url: https://www.nichepursuits.com/feed/
+
+- source_key: lenny_rss
+  display_name: Lenny's Newsletter
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://www.lennysnewsletter.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-29"
+  config:
+    url: https://www.lennysnewsletter.com/feed
+
+- source_key: woshipm_rss
+  display_name: 人人都是产品经理
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://www.woshipm.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-29"
+  config:
+    url: https://www.woshipm.com/feed
+
+- source_key: huxiu_rss
+  display_name: 虎嗅
+  kind: feed
+  enabled: true
+  schedule: {kind: interval, minutes: 480}
+  quota_limit: 40
+  quota_window_sec: 3600
+  terms_url: https://www.huxiu.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-29"
+  config:
+    url: https://www.huxiu.com/rss/0.xml

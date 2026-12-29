@@ -1,4 +1,4 @@
-version: filters-v7
+version: filters-v8
 min_body_length: 10
 min_body_length_by_lang:
   en: 60
@@ -40,6 +40,12 @@ tag_gate:
       min_body_length: 15
       min_true_tags: 1
       require_combo_override: {}
+    huxiu_rss:
+      min_true_tags: 1
+      require_all: []
+    woshipm_rss:
+      min_true_tags: 1
+      require_all: []
 rules:
   - id: digest_article
     field: title
