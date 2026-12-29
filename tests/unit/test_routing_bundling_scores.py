@@ -419,3 +419,75 @@ def test_review_clusters_group_same_page_across_categories_and_skip_excluded(con
     accepted_ids = {int(row["id"]) for row in rules_repo.accepted_signals_with_rules(conn)}
     assert signal_id not in accepted_ids
     assert int(rows[1]["signal_id"]) in accepted_ids
+
+
+E0_BODY = (
+    "Our company needs to build an automated invoice integration for our team "
+    "and internal reporting workflows."
+)
+
+
+def test_content_route_e0_creates_single_bundle_and_job(conn, clock, settings):
+    source = make_source(conn, clock, key="huxiu_rss", kind="feed", route="content")
+    insert_hn_raw(conn, clock, source["id"], external_id="content-e0", body=E0_BODY, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 1
+    assert stats.jobs_created == 1
+    bundles = bundles_repo.list_bundles(conn)
+    assert len(bundles) == 1
+    assert bundles[0]["bundle_type"] == "single"
+    assert bundles[0]["max_e_grade"] == "E0"
+    jobs = jobs_repo.list_jobs(conn, "pending")
+    assert len(jobs) == 1
+    assert jobs[0]["bundle_id"] == bundles[0]["id"]
+
+
+def test_demand_route_e0_does_not_create_bundle(conn, clock, settings):
+    source = make_source(conn, clock, key="hn", kind="api", route="demand")
+    insert_hn_raw(conn, clock, source["id"], external_id="demand-e0", body=E0_BODY, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 0
+    assert stats.jobs_created == 0
+    assert bundles_repo.list_bundles(conn) == []
+
+
+def test_mixed_route_cluster_keeps_existing_cluster_logic(conn, clock, settings):
+    demand = make_source(conn, clock, key="hn", kind="api", route="demand")
+    content = make_source(conn, clock, key="huxiu_rss", kind="feed", route="content")
+    body_a = (
+        "Our accounting team wastes hours every week manually reconciling invoices in spreadsheets "
+        "and retyping payment records."
+    )
+    body_b = (
+        "Our accounting team wastes hours every week manually reconciling invoices in spreadsheets "
+        "and retyping payment records daily."
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        demand["id"],
+        external_id="mixed-route-a",
+        body=body_a,
+        author="alice",
+        url="https://news.ycombinator.com/item?id=101",
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        content["id"],
+        external_id="mixed-route-b",
+        body=body_b,
+        author="bob",
+        url="https://www.huxiu.com/article/101",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings, window="14d", min_members=2)
+    assert stats.clusters_created == 1
+    assert stats.singles_created == 0
+    assert stats.jobs_created == 1
+    bundles = bundles_repo.list_bundles(conn)
+    assert len(bundles) == 1
+    assert bundles[0]["bundle_type"] == "cluster"
+    assert len(bundles_repo.get_members(conn, bundles[0]["id"])) == 2

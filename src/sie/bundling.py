@@ -135,8 +135,27 @@ def _has_commercial_tag(record: dict[str, Any]) -> bool:
     return False
 
 
-def _single_bundle_eligible(record: dict[str, Any]) -> bool:
-    """E3 always qualifies; E2 needs a concrete commercial purchase/spend tag."""
+def _source_route_map(conn) -> dict[int, str]:
+    """Load source_id -> route once; missing/invalid route defaults to demand."""
+    routes: dict[int, str] = {}
+    for row in conn.execute("SELECT id, config_json FROM sources").fetchall():
+        route = "demand"
+        try:
+            config = json.loads(row["config_json"] or "{}")
+        except (TypeError, ValueError):
+            config = {}
+        if isinstance(config, dict):
+            raw = config.get("route")
+            if isinstance(raw, str) and raw.strip().lower() == "content":
+                route = "content"
+        routes[int(row["id"])] = route
+    return routes
+
+
+def _single_bundle_eligible(record: dict[str, Any], route: str = "demand") -> bool:
+    """Content-route signals bypass E grade; demand keeps E3/E2+commercial gate."""
+    if str(route or "demand").strip().lower() == "content":
+        return True
     grade = grade_number(str(record.get("e_grade") or "E0"))
     if grade >= 3:
         return True
@@ -300,22 +319,32 @@ def build_bundles(
         dry_run_pairs = [(p.from_signal_id, p.to_signal_id) for p, _ in filtered]
     records: dict[int, dict[str, Any]] = {}
     fast_ids: set[int] = set()
+    content_pending_ids: set[int] = set()
+    source_routes = _source_route_map(conn)
     for record in accepted:
         sid = int(record["id"])
         records[sid] = record
-        if _single_bundle_eligible(record):
-            fast_ids.add(sid)
+        source_id = record.get("source_id")
+        route = source_routes.get(int(source_id), "demand") if source_id is not None else "demand"
+        e_fast = _single_bundle_eligible(record, "demand")
+        if _single_bundle_eligible(record, route):
+            if route == "content" and not e_fast:
+                # Content signals stay in the cluster pool first so mixed-route
+                # clusters keep their existing behavior; unclustered ones fall
+                # back to single bundles below.
+                content_pending_ids.add(sid)
+            else:
+                fast_ids.add(sid)
 
     now = clock.now()
     created_jobs: list[tuple[int, int, int]] = []
 
-    # Fast-track single-signal bundles.
-    for sid in sorted(fast_ids):
-        record = records[sid]
+    def create_single(record: dict[str, Any]) -> None:
+        sid = int(record["id"])
         bundle_key = _sha256(f"single|{BUNDLE_ALGORITHM_VERSION}|{sid}")
         existing = bundles_repo.get_bundle_by_key(conn, bundle_key)
         if existing is not None:
-            continue
+            return
         times = _parse_ts(_member_time(record))
         days_since = max(0, (now - times).days) if times else 0
         e_grade = str(record.get("e_grade") or "E0")
@@ -342,6 +371,10 @@ def build_bundles(
             if bundle_id is not None and job_id is not None:
                 created_jobs.append((job_id, bundle_id, pkey))
         stats.singles_created += 1
+
+    # Fast-track single-signal bundles.
+    for sid in sorted(fast_ids):
+        create_single(records[sid])
 
     # Cluster graph from persisted similar relations between non-fast accepted signals.
     relevant = {sid: rec for sid, rec in records.items() if sid not in fast_ids}
@@ -407,6 +440,7 @@ def build_bundles(
     for sid in sorted(relevant):
         groups.setdefault(find(sid), []).append(sid)
 
+    clustered_ids: set[int] = set()
     for root in sorted(groups):
         member_ids = sorted(groups[root])
         if len(member_ids) < 2:
@@ -418,6 +452,7 @@ def build_bundles(
         source_count = len(sources)
         if len(member_ids) < min_members and author_count < 2:
             continue
+        clustered_ids.update(member_ids)
         cluster_key = _cluster_key(members)
         bundle_key = _sha256(
             f"cluster|{BUNDLE_ALGORITHM_VERSION}|" + ",".join(str(sid) for sid in member_ids)
@@ -479,6 +514,12 @@ def build_bundles(
             stats.jobs_created += 1
             if supersede:
                 stats.superseded += len(supersede_ids)
+
+    # Content-route signals that did not join a cluster get a single bundle
+    # regardless of E grade.
+    for sid in sorted(content_pending_ids - clustered_ids):
+        create_single(records[sid])
+
     if not dry_run:
         _enforce_job_budget(conn, created_jobs, settings=settings, stats=stats)
     return stats

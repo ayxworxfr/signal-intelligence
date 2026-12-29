@@ -132,7 +132,7 @@ sources
 - 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 经空白与标点归一化后是原文连续子串、长度 10–200、type 与 field_path 匹配、语言匹配等）。
 - 校验失败会按 `SIE_MAX_ATTEMPTS` 重试并退避；最终失败写 `needs_review`，不会写 `evidence_items`，也不会进入机会。
 - 只有 `review_status='verified'` 且 bundle 含 `route=demand` 成员的分析能通过 `opportunities/service.py` 创建/匹配机会；纯 content 包标记 explainer；人工验证事件才能推进 V 等级（quote/pilot/payment 必须带金额）。
-- 单条包规则：E3 直接可出单条包；E2 必须命中 `purchase_intent`/`spending_signal`/`budget_evidence`/`supplier_seeking` 之一；其余信号进入簇聚合或等待。单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，低优先级包置 `backlog`，不进入 pending。
+- 单条包规则：`route=content` 的信号不受 E 等级限制，单条即可出包（参与簇聚合时仍按原簇逻辑优先聚合）；`route=demand` 保持 E3 直接可出单条包、E2 必须命中 `purchase_intent`/`spending_signal`/`budget_evidence`/`supplier_seeking` 之一；其余信号进入簇聚合或等待。`source_id → route` 在每次 `build_bundles` 中一次性从 `sources.config_json` 读取，缺省按 `demand` 处理。单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，低优先级包置 `backlog`，不进入 pending。
 - 不要在日志里输出原文正文、引用、prompt、token 或 API key；`logging.py` 会过滤敏感字段并做错误文本脱敏。
 
 ## Worker 与本地服务
