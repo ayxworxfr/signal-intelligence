@@ -161,8 +161,11 @@ Datasette 是独立的只读查看进程，常见启动方式：
 
 ```bash
 /opt/datasette-venv/bin/datasette data/sie.db \
-  --host 10.1.0.3 --port 8080 --setting sql_time_limit_ms 8000 --setting default_page_size 50
+  --host 10.1.0.3 --port 8080 --setting sql_time_limit_ms 8000 --setting default_page_size 50 \
+  --plugins-dir deploy/datasette_plugins
 ```
+
+`deploy/datasette_plugins/sie_beijing_time.py` 通过 `render_cell` 钩子把 HTML 页面里的 UTC ISO 时间显示为北京时间（悬停显示原始 UTC），不影响数据库存储与 JSON/CSV 导出。
 
 更换/重建 `data/sie.db` 后，除了重启 worker，也必须重启 Datasette，否则旧进程可能继续持有已删除旧文件的句柄，网页显示陈旧数据。不要把数据库和原始帖子暴露到不可信网络。
 

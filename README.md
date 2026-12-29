@@ -401,8 +401,11 @@ Datasette 是独立可选工具，不是运行依赖。建议使用单独虚拟�
 python3 -m venv /opt/datasette-venv
 /opt/datasette-venv/bin/pip install datasette
 /opt/datasette-venv/bin/datasette data/sie.db \
-  --host 0.0.0.0 --port 8080 --setting sql_time_limit_ms 8000
+  --host 0.0.0.0 --port 8080 --setting sql_time_limit_ms 8000 \
+  --plugins-dir deploy/datasette_plugins
 ```
+
+`deploy/datasette_plugins/sie_beijing_time.py` 将页面中的 UTC 时间按北京时间显示（保留原始 UTC 作为悬停提示），数据库内仍保存 UTC，JSON/CSV 导出不受影响。
 
 数据库包含原始帖子和作者名，只应在可信网络暴露；对公网开放前请加认证或反向代理。
 
