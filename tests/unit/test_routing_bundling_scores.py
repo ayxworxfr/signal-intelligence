@@ -491,3 +491,40 @@ def test_mixed_route_cluster_keeps_existing_cluster_logic(conn, clock, settings)
     assert len(bundles) == 1
     assert bundles[0]["bundle_type"] == "cluster"
     assert len(bundles_repo.get_members(conn, bundles[0]["id"])) == 2
+
+
+def test_content_daily_job_limit_caps_and_prioritizes(conn, clock, settings):
+    from datetime import datetime, timezone
+
+    settings.content_daily_job_limit = 1
+    source = make_source(conn, clock, key="huxiu_rss", kind="feed", route="content")
+    insert_hn_raw(conn, clock, source["id"], external_id="cap-e0", body=E0_BODY, author="alice")
+    insert_hn_raw(
+        conn,
+        clock,
+        source["id"],
+        external_id="cap-e2",
+        body=(
+            "Our team pays $400 a month for a spreadsheet subscription to track customer orders "
+            "every week, and the entries are often wrong."
+        ),
+        author="bob",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 1
+    assert stats.jobs_created == 1
+    bundles = bundles_repo.list_bundles(conn)
+    assert len(bundles) == 1
+    assert bundles[0]["max_e_grade"] == "E2"
+
+    # Same day rebuild must not add more content single jobs beyond the cap.
+    again = build_bundles(conn, clock=clock, settings=settings)
+    assert again.singles_created == 0
+    assert again.jobs_created == 0
+
+    # Next local day the cap resets and the remaining E0 content signal can be bundled.
+    clock.set(datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc))
+    next_day = build_bundles(conn, clock=clock, settings=settings)
+    assert next_day.singles_created == 1
+    assert any(b["max_e_grade"] == "E0" for b in bundles_repo.list_bundles(conn))

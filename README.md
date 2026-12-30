@@ -223,8 +223,8 @@ data/reports/report_weekly-YYYYMMDD.md
 
 采集/处理/打包/分析都受预算和上限保护：
 
-- 日模型调用上限：`SIE_DAILY_CALL_LIMIT`，默认 `200`
-- 月模型费用上限：`SIE_MONTHLY_USD_LIMIT`，默认 `$8`
+- 日模型调用上限：`SIE_DAILY_CALL_LIMIT`，默认 `45`
+- 月模型费用上限：`SIE_MONTHLY_USD_LIMIT`，默认 `$3`
 - 单次 build 新建任务上限：`SIE_MAX_JOBS_PER_BUILD`，默认 `120`
 - 超出 build 上限的包会标记为 `backlog`，不会进入 `pending`
 
@@ -330,8 +330,9 @@ SIE_DATASET=test .venv/bin/sie report daily
 | `SIE_MODEL_BASE_URL` | `https://api.deepseek.com` | 模型接口地址 |
 | `SIE_INPUT_PRICE_PER_MTOK` | `0.30` | 输入单价（美元/百万 token） |
 | `SIE_OUTPUT_PRICE_PER_MTOK` | `1.20` | 输出单价（美元/百万 token） |
-| `SIE_DAILY_CALL_LIMIT` | `200` | 每日模型调用上限 |
-| `SIE_MONTHLY_USD_LIMIT` | `8.0` | 每月模型费用上限 |
+| `SIE_DAILY_CALL_LIMIT` | `45` | 每日模型调用上限 |
+| `SIE_MONTHLY_USD_LIMIT` | `3.0` | 每月模型费用上限 |
+| `SIE_CONTENT_DAILY_JOB_LIMIT` | `15` | 每日 content 路由单条分析包上限（按优先级取前 N，0 为关闭 content 单条分析） |
 | `SIE_MAX_INPUT_TOKENS` | `30000` | 单次输入 token 上限 |
 | `SIE_MAX_OUTPUT_TOKENS` | `3000` | 单次输出 token 上限 |
 | `SIE_MAX_JOBS_PER_BUILD` | `120` | 单次 build 最大新建任务数 |

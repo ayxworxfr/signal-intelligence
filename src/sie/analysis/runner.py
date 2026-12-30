@@ -14,6 +14,7 @@ from ..clock import Clock, to_iso
 from ..db import connect
 from ..errors import BudgetGateError, ConfigError
 from ..gateway.client import AiGateway, GatewayResult
+from ..gateway.usage import budget_window
 from ..logging import get_logger, sanitize_error
 from ..repositories import analyses as analyses_repo
 from ..repositories import bundles as bundles_repo
@@ -143,13 +144,16 @@ def _next_retry_at(clock: Clock, attempts: int, settings) -> str:
     return to_iso(clock.now() + timedelta(seconds=delay))
 
 
-def claim_job(conn, *, owner: str, clock: Clock, settings) -> dict | None:
+def claim_job(
+    conn, *, owner: str, clock: Clock, settings, exclude_content: bool = False
+) -> dict | None:
     return jobs_repo.claim_job(
         conn,
         owner=owner,
         now_iso=clock.now_iso(),
         lease_minutes=settings.lease_minutes,
         max_attempts=settings.max_attempts,
+        exclude_content=exclude_content,
     )
 
 
@@ -166,11 +170,12 @@ def _validation_failure(
     raw_content: str | None,
     clock: Clock,
     settings,
+    retry: bool = True,
 ) -> str:
     """Handle schema/hard-rule/evidence failure; returns outcome string."""
     job_id = int(job["id"])
     attempts = _attempt_count(conn, job_id)
-    if attempts < settings.max_attempts:
+    if retry and attempts < settings.max_attempts:
         jobs_repo.retry_job(
             conn,
             job_id,
@@ -226,6 +231,7 @@ def _result_from_gateway(result) -> GatewayResult:
         cost_usd=float(getattr(result, "cost_usd", 0.0) or 0.0),
         latency_ms=getattr(result, "latency_ms", None),
         error_excerpt=getattr(result, "error_excerpt", None),
+        finish_reason=getattr(result, "finish_reason", None),
     )
 
 
@@ -275,7 +281,25 @@ def run_analysis_queue(
 
     try:
         for _ in range(limit):
-            job = claim_job(conn, owner=owner, clock=clock, settings=settings)
+            exclude_content = False
+            content_limit = int(getattr(settings, "content_daily_job_limit", 15))
+            if content_limit >= 0:
+                window = budget_window(
+                    clock.now(),
+                    str(getattr(settings, "display_tz", "Asia/Shanghai") or "Asia/Shanghai"),
+                )
+                day_end_iso = to_iso(window.day_start + timedelta(days=1))
+                content_started = jobs_repo.content_jobs_started_between(
+                    conn, window.day_start_iso, day_end_iso
+                )
+                exclude_content = content_started >= content_limit
+            job = claim_job(
+                conn,
+                owner=owner,
+                clock=clock,
+                settings=settings,
+                exclude_content=exclude_content,
+            )
             if job is None:
                 break
             stats.claimed += 1
@@ -413,6 +437,7 @@ def run_analysis_queue(
                         raw_content=content,
                         clock=clock,
                         settings=settings,
+                        retry=result.finish_reason != "length",
                     )
                     if outcome == "retried":
                         stats.retried += 1

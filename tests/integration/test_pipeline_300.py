@@ -46,6 +46,8 @@ def _settings(tmp_path: Path):
             "SIE_PROMPTS_DIR": str(ROOT / "prompts"),
             "DEEPSEEK_API_KEY": "sk-test-fixture",
             "SIE_MODEL_BASE_URL": "https://mock.local",
+            "SIE_DAILY_CALL_LIMIT": "1000",
+            "SIE_MONTHLY_USD_LIMIT": "100.0",
         },
         root=ROOT,
     )

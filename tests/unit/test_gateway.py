@@ -54,7 +54,7 @@ def test_successful_call_records_usage_and_redacts_key(conn, clock, settings):
         return httpx.Response(
             200,
             json={
-                "choices": [{"message": {"content": json.dumps({"ok": True})}}],
+                "choices": [{"message": {"content": json.dumps({"ok": True})}, "finish_reason": "stop"}],
                 "usage": {"prompt_tokens": 1000, "completion_tokens": 400, "prompt_cache_hit_tokens": 100},
             },
         )
@@ -62,6 +62,7 @@ def test_successful_call_records_usage_and_redacts_key(conn, clock, settings):
     gw = _gateway(conn, clock, settings, handler)
     result = gw.complete_json(job_id=None, task_type="full", input_hash="h1", prompt_text="analyze this")
     assert result.ok and not result.cached
+    assert result.finish_reason == "stop"
     assert json.loads(result.content) == {"ok": True}
     assert calls["n"] == 1
     usage = conn.execute("SELECT * FROM ai_usage").fetchall()

@@ -189,3 +189,60 @@ def test_runner_cache_hit_path(conn, clock, settings):
     assert stats.succeeded == 1
     assert stats.cache_hits == 1
     assert analyses_repo.list_analyses(conn)[0]["review_status"] == "verified"
+
+
+def test_runner_truncated_output_does_not_retry(conn, clock, settings):
+    job, _ = prepare_one_job(conn, clock, settings)
+    gw = FakeGateway(
+        [
+            GatewayResult(
+                ok=True,
+                content='{"finding_summary": "cut off',
+                cached=False,
+                prompt_tokens=200,
+                completion_tokens=3000,
+                cost_usd=0.005,
+                finish_reason="length",
+            )
+        ]
+    )
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats.retried == 0
+    assert stats.needs_review == 1
+    assert len(gw.calls) == 1
+    row = jobs_repo.get_job(conn, job["id"])
+    assert row["status"] == "needs_review"
+    assert row["attempts"] == 1
+    analysis = analyses_repo.list_analyses(conn)[0]
+    assert analysis["review_status"] == "needs_review"
+
+
+def test_runner_enforces_content_daily_job_limit_at_claim_time(conn, clock, settings):
+    source = make_source(conn, clock, key="huxiu_rss", kind="feed", route="content")
+    insert_hn_raw(
+        conn,
+        clock,
+        source["id"],
+        external_id="content-runner-1",
+        body="Our company needs to build an automated invoice integration for our team and internal reporting workflows.",
+        author="alice",
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        source["id"],
+        external_id="content-runner-2",
+        body="Our clinic wants a simple way to coordinate appointment reminders across front desk staff and nurses.",
+        author="bob",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    assert len(jobs_repo.list_jobs(conn)) == 2
+
+    settings.content_daily_job_limit = 1
+    gw = FakeGateway(result=GatewayResult(ok=False, retryable=False, error_code="http_401", http_status=401))
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats.claimed == 1
+    assert stats.failed == 1
+    statuses = sorted(row["status"] for row in jobs_repo.list_jobs(conn))
+    assert statuses == ["failed", "pending"]

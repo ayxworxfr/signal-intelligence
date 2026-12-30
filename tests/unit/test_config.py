@@ -28,6 +28,9 @@ def test_load_settings_defaults(tmp_path, monkeypatch):
     assert settings.model_name == "deepseek-chat"
     assert settings.max_output_tokens == 3000
     assert settings.max_jobs_per_build == 120
+    assert settings.daily_call_limit == 45
+    assert settings.monthly_usd_limit == 3.0
+    assert settings.content_daily_job_limit == 15
     assert settings.db_path == tmp_path / "data" / "sie.db"
     assert settings.backup_dir == tmp_path / "backup"
     assert settings.deepseek_api_key is None

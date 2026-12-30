@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .clock import Clock, parse_iso
+from .clock import Clock, parse_iso, to_iso
 from .db import transaction
 from .errors import BusinessError, ConfigError
+from .gateway.usage import budget_window
 from .repositories import bundles as bundles_repo
 from .repositories import feedback as feedback_repo
 from .repositories import jobs as jobs_repo
@@ -150,6 +151,35 @@ def _source_route_map(conn) -> dict[int, str]:
                 route = "content"
         routes[int(row["id"])] = route
     return routes
+
+
+def _content_single_jobs_between(
+    conn,
+    source_routes: dict[int, str],
+    start_iso: str,
+    end_iso: str,
+) -> int:
+    content_source_ids = sorted(
+        source_id for source_id, route in source_routes.items() if route == "content"
+    )
+    if not content_source_ids:
+        return 0
+    placeholders = ",".join("?" for _ in content_source_ids)
+    row = conn.execute(
+        f"""
+        SELECT COUNT(DISTINCT j.id)
+        FROM analysis_jobs j
+        JOIN signal_bundles b ON b.id = j.bundle_id
+        JOIN bundle_members bm ON bm.bundle_id = b.id
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        WHERE b.bundle_type = 'single'
+          AND r.source_id IN ({placeholders})
+          AND j.create_time >= ? AND j.create_time < ?
+        """,
+        (*content_source_ids, start_iso, end_iso),
+    ).fetchone()
+    return int(row[0] or 0)
 
 
 def _single_bundle_eligible(record: dict[str, Any], route: str = "demand") -> bool:
@@ -319,6 +349,7 @@ def build_bundles(
         dry_run_pairs = [(p.from_signal_id, p.to_signal_id) for p, _ in filtered]
     records: dict[int, dict[str, Any]] = {}
     fast_ids: set[int] = set()
+    fast_content_ids: set[int] = set()
     content_pending_ids: set[int] = set()
     source_routes = _source_route_map(conn)
     for record in accepted:
@@ -328,23 +359,27 @@ def build_bundles(
         route = source_routes.get(int(source_id), "demand") if source_id is not None else "demand"
         e_fast = _single_bundle_eligible(record, "demand")
         if _single_bundle_eligible(record, route):
-            if route == "content" and not e_fast:
-                # Content signals stay in the cluster pool first so mixed-route
-                # clusters keep their existing behavior; unclustered ones fall
-                # back to single bundles below.
-                content_pending_ids.add(sid)
+            if route == "content":
+                if e_fast:
+                    fast_ids.add(sid)
+                    fast_content_ids.add(sid)
+                else:
+                    # Content signals stay in the cluster pool first so mixed-route
+                    # clusters keep their existing behavior; unclustered ones fall
+                    # back to single bundles below.
+                    content_pending_ids.add(sid)
             else:
                 fast_ids.add(sid)
 
     now = clock.now()
     created_jobs: list[tuple[int, int, int]] = []
 
-    def create_single(record: dict[str, Any]) -> None:
+    def create_single(record: dict[str, Any]) -> bool:
         sid = int(record["id"])
         bundle_key = _sha256(f"single|{BUNDLE_ALGORITHM_VERSION}|{sid}")
         existing = bundles_repo.get_bundle_by_key(conn, bundle_key)
         if existing is not None:
-            return
+            return False
         times = _parse_ts(_member_time(record))
         days_since = max(0, (now - times).days) if times else 0
         e_grade = str(record.get("e_grade") or "E0")
@@ -371,9 +406,10 @@ def build_bundles(
             if bundle_id is not None and job_id is not None:
                 created_jobs.append((job_id, bundle_id, pkey))
         stats.singles_created += 1
+        return True
 
-    # Fast-track single-signal bundles.
-    for sid in sorted(fast_ids):
+    # Fast-track demand single-signal bundles.
+    for sid in sorted(fast_ids - fast_content_ids):
         create_single(records[sid])
 
     # Cluster graph from persisted similar relations between non-fast accepted signals.
@@ -515,10 +551,35 @@ def build_bundles(
             if supersede:
                 stats.superseded += len(supersede_ids)
 
-    # Content-route signals that did not join a cluster get a single bundle
-    # regardless of E grade.
-    for sid in sorted(content_pending_ids - clustered_ids):
-        create_single(records[sid])
+    # Content-route singles bypass the E gate but are capped per local day by
+    # priority so large feeds cannot flood the model queue.
+    content_single_ids = fast_content_ids | (content_pending_ids - clustered_ids)
+    if content_single_ids:
+        window = budget_window(
+            clock.now(), str(getattr(settings, "display_tz", "Asia/Shanghai") or "Asia/Shanghai")
+        )
+        day_end_iso = to_iso(window.day_start + timedelta(days=1))
+        content_jobs_today = _content_single_jobs_between(
+            conn, source_routes, window.day_start_iso, day_end_iso
+        )
+        content_limit = int(getattr(settings, "content_daily_job_limit", 20))
+        remaining_content_jobs = max(0, content_limit - content_jobs_today)
+        if remaining_content_jobs > 0:
+            def content_single_key(sid: int) -> tuple[int, int]:
+                record = records[sid]
+                times = _parse_ts(_member_time(record))
+                days_since = max(0, (now - times).days) if times else 0
+                pkey = compute_priority_key(
+                    str(record.get("e_grade") or "E0"), "single", 1, days_since
+                )
+                return (-pkey, sid)
+
+            created_content = 0
+            for sid in sorted(content_single_ids, key=content_single_key):
+                if created_content >= remaining_content_jobs:
+                    break
+                if create_single(records[sid]):
+                    created_content += 1
 
     if not dry_run:
         _enforce_job_budget(conn, created_jobs, settings=settings, stats=stats)

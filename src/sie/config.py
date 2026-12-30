@@ -118,8 +118,8 @@ class Settings:
     schema_version: str = "v1"
     input_price_per_mtok: float = 0.30
     output_price_per_mtok: float = 1.20
-    daily_call_limit: int = 200
-    monthly_usd_limit: float = 8.0
+    daily_call_limit: int = 45
+    monthly_usd_limit: float = 3.0
     max_input_tokens: int = 30000
     max_output_tokens: int = 3000
     http_timeout_sec: float = 20.0
@@ -131,6 +131,7 @@ class Settings:
     validation_retry_max_seconds: float = 300.0
     worker_analysis_batch: int = 5
     max_jobs_per_build: int = 120
+    content_daily_job_limit: int = 15
 
     telegram_bot_token: str | None = field(default=None, repr=False)
     telegram_chat_id: str | None = field(default=None, repr=False)
@@ -243,8 +244,8 @@ def load_settings(
         schema_version=_env(merged, "SIE_SCHEMA_VERSION", "v1") or "v1",
         input_price_per_mtok=_float_env(merged, "SIE_INPUT_PRICE_PER_MTOK", 0.30, 0.0),
         output_price_per_mtok=_float_env(merged, "SIE_OUTPUT_PRICE_PER_MTOK", 1.20, 0.0),
-        daily_call_limit=_int_env(merged, "SIE_DAILY_CALL_LIMIT", 200, 0),
-        monthly_usd_limit=_float_env(merged, "SIE_MONTHLY_USD_LIMIT", 8.0, 0.0),
+        daily_call_limit=_int_env(merged, "SIE_DAILY_CALL_LIMIT", 45, 0),
+        monthly_usd_limit=_float_env(merged, "SIE_MONTHLY_USD_LIMIT", 3.0, 0.0),
         max_input_tokens=_int_env(merged, "SIE_MAX_INPUT_TOKENS", 30000, 1),
         max_output_tokens=_int_env(merged, "SIE_MAX_OUTPUT_TOKENS", 3000, 256),
         http_timeout_sec=_float_env(merged, "SIE_HTTP_TIMEOUT_SEC", 20.0, 0.1),
@@ -260,6 +261,7 @@ def load_settings(
         ),
         worker_analysis_batch=_int_env(merged, "SIE_WORKER_ANALYSIS_BATCH", 5, 1),
         max_jobs_per_build=_int_env(merged, "SIE_MAX_JOBS_PER_BUILD", 120, 0),
+        content_daily_job_limit=_int_env(merged, "SIE_CONTENT_DAILY_JOB_LIMIT", 15, 0),
         telegram_bot_token=_env(merged, "TELEGRAM_BOT_TOKEN"),
         telegram_chat_id=_env(merged, "TELEGRAM_CHAT_ID"),
         github_token=_env(merged, "GITHUB_TOKEN"),

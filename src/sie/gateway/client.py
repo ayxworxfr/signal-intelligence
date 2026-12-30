@@ -33,6 +33,7 @@ class GatewayResult:
     cost_usd: float = 0.0
     latency_ms: int | None = None
     error_excerpt: str | None = None
+    finish_reason: str | None = None
 
     @property
     def output(self) -> str | None:
@@ -225,9 +226,11 @@ class AiGateway:
             if status == 200:
                 try:
                     body = response.json()
-                    content = body["choices"][0]["message"]["content"]
+                    choice = body["choices"][0]
+                    content = choice["message"]["content"]
                     if not isinstance(content, str):
                         raise ValueError("model content is not a string")
+                    finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
                     usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
                     prompt_tokens = int(usage.get("prompt_tokens") or input_tokens)
                     completion_tokens = int(usage.get("completion_tokens") or 0)
@@ -289,6 +292,7 @@ class AiGateway:
                     cached_tokens=cached_tokens,
                     cost_usd=cost,
                     latency_ms=latency_ms,
+                    finish_reason=str(finish_reason) if finish_reason is not None else None,
                 )
 
             retryable = status in RETRY_STATUSES or status >= 500

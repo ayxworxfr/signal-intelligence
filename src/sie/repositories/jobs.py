@@ -21,11 +21,50 @@ UPDATE analysis_jobs
         (status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?))
         OR (status = 'processing' AND lease_expires_at < ?)
       )
+      AND (
+        ? = 0
+        OR EXISTS (
+          SELECT 1 FROM bundle_members bm
+          JOIN normalized_signals n ON n.id = bm.signal_id
+          JOIN raw_signals r ON r.id = n.raw_id
+          JOIN sources s ON s.id = r.source_id
+          WHERE bm.bundle_id = analysis_jobs.bundle_id
+            AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+        )
+      )
     ORDER BY priority_key DESC, id ASC
     LIMIT 1
  )
 RETURNING id, bundle_id, attempts, task_type, input_hash, prompt_version, schema_version, model_name
 """
+
+
+def content_jobs_started_between(
+    conn: sqlite3.Connection,
+    start_iso: str,
+    end_iso: str,
+) -> int:
+    """Count content-only analysis jobs started in a local-day window."""
+    row = conn.execute(
+        """
+        SELECT COUNT(DISTINCT j.id)
+        FROM analysis_jobs j
+        WHERE j.started_at >= ? AND j.started_at < ?
+          AND EXISTS (
+            SELECT 1 FROM bundle_members bm WHERE bm.bundle_id = j.bundle_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM bundle_members bm
+            JOIN normalized_signals n ON n.id = bm.signal_id
+            JOIN raw_signals r ON r.id = n.raw_id
+            JOIN sources s ON s.id = r.source_id
+            WHERE bm.bundle_id = j.bundle_id
+              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+          )
+        """,
+        (start_iso, end_iso),
+    ).fetchone()
+    return int(row[0] or 0)
 
 
 def create_job(
@@ -79,6 +118,7 @@ def claim_job(
     now_iso: str,
     lease_minutes: int = 10,
     max_attempts: int = 3,
+    exclude_content: bool = False,
 ) -> dict[str, Any] | None:
     now = parse_iso(now_iso)
     assert now is not None
@@ -86,7 +126,16 @@ def claim_job(
     with transaction(conn):
         row = conn.execute(
             CLAIM_SQL,
-            (owner, now_iso, now_iso, expires, max_attempts, now_iso, now_iso),
+            (
+                owner,
+                now_iso,
+                now_iso,
+                expires,
+                max_attempts,
+                now_iso,
+                now_iso,
+                1 if exclude_content else 0,
+            ),
         ).fetchone()
     return dict(row) if row else None
 

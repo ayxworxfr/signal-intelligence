@@ -35,6 +35,8 @@ def settings(tmp_path: Path):
             "DEEPSEEK_API_KEY": "sk-test-not-a-real-key",
             "SIE_MODEL_NAME": "deepseek-chat",
             "SIE_MODEL_BASE_URL": "https://api.deepseek.com",
+            "SIE_DAILY_CALL_LIMIT": "1000",
+            "SIE_MONTHLY_USD_LIMIT": "100.0",
         },
         root=REPO_ROOT,
     )
