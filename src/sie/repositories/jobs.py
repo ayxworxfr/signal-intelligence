@@ -22,6 +22,10 @@ UPDATE analysis_jobs
         (status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?))
         OR (status = 'processing' AND lease_expires_at < ?)
       )
+      AND EXISTS (
+        SELECT 1 FROM signal_bundles b
+        WHERE b.id = analysis_jobs.bundle_id AND b.status = 'active'
+      )
       AND (
         ? = 0
         OR EXISTS (

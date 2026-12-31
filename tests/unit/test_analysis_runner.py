@@ -407,3 +407,51 @@ def test_runner_enforces_per_source_content_daily_job_limit_at_claim_time(conn, 
     assert counts.get(("huxiu_rss", "failed")) == 1
     assert counts.get(("huxiu_rss", "pending")) == 1
     assert counts.get(("woshipm_rss", "failed")) == 1
+
+
+def test_claim_skips_jobs_for_non_active_bundles(conn, clock, settings):
+    stale_job, signal_id = prepare_one_job(conn, clock, settings)
+
+    active_bundle_id = bundles_repo.insert_bundle(
+        conn,
+        bundle_key="active-other-bundle",
+        bundle_type="single",
+        cluster_key=None,
+        algorithm_version="v1",
+        input_hash="hash-active-other",
+        window_start=clock.now_iso(),
+        window_end=clock.now_iso(),
+        member_ids=[signal_id],
+        author_count=1,
+        source_count=1,
+        max_e_grade="E3",
+        priority_key=1,
+        create_time=clock.now_iso(),
+    )
+    active_job_id = jobs_repo.create_job(
+        conn,
+        bundle_id=active_bundle_id,
+        prompt_version=settings.prompt_version,
+        schema_version=settings.schema_version,
+        model_name=settings.model_name,
+        input_hash="hash-active-other",
+        task_type="full",
+        priority_key=1,
+        create_time=clock.now_iso(),
+    )
+
+    # Simulate a superseded bundle whose old pending job was never cancelled.
+    bundles_repo.supersede_bundles(conn, [int(stale_job["bundle_id"])])
+    assert jobs_repo.get_job(conn, stale_job["id"])["status"] == "pending"
+
+    dry = run_analysis_queue(
+        conn, settings=settings, clock=clock, limit=5, gateway=FakeGateway(), dry_run=True
+    )
+    assert dry.claimable == 1
+
+    claimed = claim_job(conn, owner="worker-test", clock=clock, settings=settings)
+    assert claimed is not None
+    assert int(claimed["id"]) == active_job_id
+    assert claim_job(conn, owner="worker-test", clock=clock, settings=settings) is None
+    # Claiming must not rewrite or cancel the superseded bundle's existing job.
+    assert jobs_repo.get_job(conn, stale_job["id"])["status"] == "pending"
