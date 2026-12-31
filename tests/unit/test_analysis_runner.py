@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from conftest import insert_hn_raw, make_source, valid_model_output
@@ -10,6 +11,7 @@ from sie.bundling import build_bundles
 from sie.gateway.client import GatewayResult
 from sie.process import run_process
 from sie.repositories import analyses as analyses_repo
+from sie.repositories import bundles as bundles_repo
 from sie.repositories import jobs as jobs_repo
 
 
@@ -238,6 +240,91 @@ def test_runner_truncated_output_does_not_retry(conn, clock, settings):
     assert row["attempts"] == 1
     analysis = analyses_repo.list_analyses(conn)[0]
     assert analysis["review_status"] == "needs_review"
+
+
+def test_content_single_validation_failure_does_not_retry(conn, clock, settings):
+    source = make_source(conn, clock, key="woshipm_rss", kind="feed", route="content")
+    insert_hn_raw(
+        conn,
+        clock,
+        source["id"],
+        external_id="content-single-fail",
+        body="Our company needs to build an automated invoice integration for our team and internal reporting workflows.",
+        author="alice",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    job = jobs_repo.list_jobs(conn)[0]
+    signal_id = conn.execute("SELECT id FROM normalized_signals ORDER BY id LIMIT 1").fetchone()[0]
+
+    bad = valid_model_output(int(signal_id), quote="this quote is not present in the signal body at all")
+    gw = FakeGateway([bad, bad, bad])
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats.retried == 0
+    assert stats.needs_review == 1
+    assert len(gw.calls) == 1
+    row = jobs_repo.get_job(conn, job["id"])
+    assert row["status"] == "needs_review"
+    assert row["attempts"] == 1
+
+    clock.advance(seconds=float(settings.validation_retry_max_seconds))
+    again = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert again.claimed == 0
+    assert len(gw.calls) == 1
+
+
+def test_incremental_cluster_analysis_only_sends_new_members(conn, clock, settings):
+    source = make_source(conn, clock, key="hn")
+    body_a = (
+        "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets. "
+        "The billing software offers no automation, so staff retype payment records by hand."
+    )
+    body_b = (
+        "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets. "
+        "The billing software offers no automation, so staff retype payment records by hand daily."
+    )
+    body_c = (
+        "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets. "
+        "The billing software offers no automation, so staff retype payment records by hand each day."
+    )
+    insert_hn_raw(conn, clock, source["id"], external_id="inc-a", body=body_a, author="alice")
+    insert_hn_raw(conn, clock, source["id"], external_id="inc-b", body=body_b, author="bob")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    first_bundle = bundles_repo.list_bundles(conn)[0]
+    first_members = bundles_repo.get_members(conn, first_bundle["id"])
+    quote = "Our accounting team wastes hours every week manually reconciling invoices inside spreadsheets"
+    first_output = valid_model_output(first_members[0], quote=quote)
+    first_output["buyer_segments"][0]["evidence"][0]["quote"] = quote
+    first_output["commercial_evidence"]["spending"][0]["quote"] = quote
+    gw = FakeGateway([first_output])
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats.succeeded == 1
+    assert len(gw.calls) == 1
+
+    insert_hn_raw(conn, clock, source["id"], external_id="inc-c", body=body_c, author="carol")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    rebuild = build_bundles(conn, clock=clock, settings=settings)
+    assert rebuild.clusters_created == 1
+    assert rebuild.superseded == 1
+    new_job = jobs_repo.list_jobs(conn, "pending")[0]
+    assert new_job["task_type"] == "incremental"
+    active = [b for b in bundles_repo.list_bundles(conn) if b["status"] == "active"][0]
+    new_member = sorted(set(bundles_repo.get_members(conn, active["id"])) - set(first_members))[0]
+
+    second_output = valid_model_output(new_member, quote=quote)
+    second_output["buyer_segments"][0]["evidence"][0]["quote"] = quote
+    second_output["commercial_evidence"]["spending"][0]["quote"] = quote
+    gw2 = FakeGateway([second_output])
+    stats2 = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw2)
+    assert stats2.succeeded == 1
+    assert gw2.calls[-1]["task_type"] == "incremental"
+    prompt = gw2.calls[-1]["messages"][1]["content"]
+    match = re.search(r"Bundle:\n(\{.*?\})\nPrevious verified analysis", prompt, re.S)
+    assert match
+    payload = json.loads(match.group(1))
+    assert [signal["signal_id"] for signal in payload["signals"]] == [new_member]
+    assert "Small teams pay for manual proofreading" in prompt
 
 
 def test_runner_enforces_content_daily_job_limit_at_claim_time(conn, clock, settings):

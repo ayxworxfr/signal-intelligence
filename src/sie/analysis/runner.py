@@ -346,6 +346,7 @@ def run_analysis_queue(
                     )
                     stats.failed += 1
                     continue
+                content_single = bundles_repo.is_content_only_single_bundle(conn, int(bundle["id"]))
                 try:
                     messages = build_messages(
                         conn,
@@ -459,7 +460,7 @@ def run_analysis_queue(
                         raw_content=content,
                         clock=clock,
                         settings=settings,
-                        retry=result.finish_reason != "length",
+                        retry=(not content_single) and result.finish_reason != "length",
                     )
                     if outcome == "retried":
                         stats.retried += 1

@@ -18,6 +18,27 @@ def get_bundle(conn: sqlite3.Connection, bundle_id: int) -> dict[str, Any] | Non
     return dict(row) if row else None
 
 
+def is_content_only_single_bundle(conn: sqlite3.Connection, bundle_id: int) -> bool:
+    """Whether bundle is a single-signal bundle whose member source route is content."""
+    row = conn.execute(
+        """
+        SELECT b.bundle_type,
+               EXISTS (
+                 SELECT 1 FROM bundle_members bm
+                 JOIN normalized_signals n ON n.id = bm.signal_id
+                 JOIN raw_signals r ON r.id = n.raw_id
+                 JOIN sources s ON s.id = r.source_id
+                 WHERE bm.bundle_id = b.id
+                   AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+               ) AS has_non_content
+        FROM signal_bundles b
+        WHERE b.id = ?
+        """,
+        (int(bundle_id),),
+    ).fetchone()
+    return bool(row) and row["bundle_type"] == "single" and not bool(row["has_non_content"])
+
+
 def active_bundle_for_cluster(conn: sqlite3.Connection, cluster_key: str) -> dict[str, Any] | None:
     row = conn.execute(
         "SELECT * FROM signal_bundles WHERE cluster_key = ? AND status = 'active' LIMIT 1",
@@ -43,10 +64,7 @@ def active_overlapping_bundles(
           AND b.cluster_key IS NOT NULL
           AND bm.signal_id IN ({placeholders})
         GROUP BY b.id
-        HAVING COUNT(*) >= MIN(
-          3,
-          (SELECT COUNT(*) FROM bundle_members bm2 WHERE bm2.bundle_id = b.id) * 0.5
-        )
+        HAVING COUNT(*) >= 1
         ORDER BY b.id
         """,
         tuple(ids),

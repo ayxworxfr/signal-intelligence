@@ -62,24 +62,38 @@ def _signal_payload(conn, signal_id: int) -> dict[str, Any]:
     }
 
 
-def previous_verified_output(conn, bundle: dict[str, Any]) -> str | None:
+def previous_verified_analysis(conn, bundle: dict[str, Any]) -> tuple[str | None, int | None]:
+    """Return the latest verified previous cluster analysis and its bundle id."""
     cluster_key = bundle.get("cluster_key")
     if not cluster_key:
-        return None
+        return None, None
     row = conn.execute(
         """
-        SELECT a.output_json FROM analyses a
+        SELECT a.output_json, a.bundle_id FROM analyses a
         JOIN signal_bundles b ON b.id = a.bundle_id
         WHERE b.cluster_key = ? AND b.id != ? AND a.review_status = 'verified'
         ORDER BY a.id DESC LIMIT 1
         """,
         (cluster_key, bundle["id"]),
     ).fetchone()
-    return str(row["output_json"]) if row else None
+    if not row:
+        return None, None
+    return str(row["output_json"]), int(row["bundle_id"])
 
 
-def build_bundle_payload(conn, bundle: dict[str, Any]) -> dict[str, Any]:
-    member_ids = bundles_repo.get_members(conn, int(bundle["id"]))
+def previous_verified_output(conn, bundle: dict[str, Any]) -> str | None:
+    output, _ = previous_verified_analysis(conn, bundle)
+    return output
+
+
+def build_bundle_payload(
+    conn,
+    bundle: dict[str, Any],
+    *,
+    member_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    if member_ids is None:
+        member_ids = bundles_repo.get_members(conn, int(bundle["id"]))
     return {
         "bundle_id": str(bundle["id"]),
         "bundle_key": bundle.get("bundle_key"),
@@ -102,9 +116,19 @@ def build_prompt(
     prompt_version: str | None = None,
 ) -> str:
     template = load_template(settings, prompt_version=prompt_version)
-    payload = build_bundle_payload(conn, bundle)
-    if previous_analysis is None and task_type == "incremental":
-        previous_analysis = previous_verified_output(conn, bundle)
+    member_ids: list[int] | None = None
+    if task_type == "incremental":
+        previous_bundle_id: int | None = None
+        if previous_analysis is None:
+            previous_analysis, previous_bundle_id = previous_verified_analysis(conn, bundle)
+        if previous_bundle_id is not None:
+            current_ids = set(bundles_repo.get_members(conn, int(bundle["id"])))
+            previous_ids = set(bundles_repo.get_members(conn, previous_bundle_id))
+            delta_ids = sorted(current_ids - previous_ids)
+            if delta_ids:
+                # Incremental jobs should pay only for evidence not already analyzed.
+                member_ids = delta_ids
+    payload = build_bundle_payload(conn, bundle, member_ids=member_ids)
     return (
         template.replace("{{task_type}}", task_type)
         .replace("{{bundle_json}}", json.dumps(payload, ensure_ascii=False, indent=2))

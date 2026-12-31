@@ -508,11 +508,16 @@ def build_bundles(
         old_member_ids: set[int] = set()
         for old_bundle in overlapping.values():
             old_member_ids.update(bundles_repo.get_members(conn, int(old_bundle["id"])))
+        new_member_ids = set(member_ids) - old_member_ids
+        if overlapping and not new_member_ids and len(overlapping) == 1:
+            # The candidate is only a subset of the single active cluster; keep
+            # the existing active bundle instead of rebuilding and re-analyzing.
+            continue
         task_type = "full"
         supersede = bool(overlapping)
         supersede_ids = sorted(overlapping)
         if overlapping:
-            new_member_count = len(set(member_ids) - old_member_ids)
+            new_member_count = len(new_member_ids)
             task_type = "incremental" if new_member_count < 3 else "full"
         max_grade = "E0"
         for member in members:
