@@ -159,9 +159,6 @@ def _run_report_task(
     conn, *, task_key: str, clock: Clock, settings: Any
 ) -> tuple[str, str | None]:
     if task_key == "report_weekly":
-        local_now = clock.now().astimezone(_report_tz(settings))
-        if local_now.weekday() != 0:
-            return "skipped", "not monday"
         text = generate_weekly_report(conn, clock=clock, settings=settings)
     else:
         text = generate_daily_report(conn, clock=clock, settings=settings)
@@ -209,12 +206,15 @@ def _execute_task(conn, *, task_key: str, clock: Clock, settings: Any) -> tuple[
 
 
 def _fresh_task_due_now(schedule: dict[str, Any], clock: Clock) -> bool:
-    """For a newly seeded task, decide whether today's scheduled time has passed."""
-    if schedule.get("kind") != "daily":
+    """For a newly seeded task, decide whether the current period's run is due."""
+    kind = schedule.get("kind")
+    if kind not in {"daily", "weekly"}:
         return False
     tz = ZoneInfo(schedule["tz"])
     hour, minute = (int(part) for part in str(schedule["at"]).split(":"))
     local_now = clock.now().astimezone(tz)
+    if kind == "weekly" and local_now.isoweekday() != int(schedule["weekday"]):
+        return False
     today_scheduled = datetime.combine(local_now.date(), dt_time(hour, minute), tzinfo=tz)
     return local_now >= today_scheduled
 

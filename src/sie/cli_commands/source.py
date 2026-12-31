@@ -33,7 +33,9 @@ def handle_source(args, settings, clock: Clock) -> int:
                         [
                             row["source_key"],
                             row["kind"],
+                            row.get("route") or "demand",
                             "enabled" if row["enabled"] else "disabled",
+                            "" if row.get("content_daily_job_limit") is None else str(row["content_daily_job_limit"]),
                             row["schedule_json"],
                             str(row.get("next_run_at") or ""),
                             str(row.get("terms_url") or ""),

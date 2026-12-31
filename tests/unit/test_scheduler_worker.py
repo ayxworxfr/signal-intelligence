@@ -67,6 +67,9 @@ def test_worker_tasks_fresh_catchup_and_once_per_day(conn, settings):
     assert full["last_status"] == "ok"
     assert full["next_run_at"] == "2026-12-18T18:20:00Z"
     assert backup["next_run_at"] == "2026-12-17T19:10:00Z"
+    weekly = tasks_repo.get_task(conn, "report_weekly")
+    assert weekly["last_status"] is None
+    assert weekly["next_run_at"] == "2026-12-21T00:10:00Z"
 
     # Same day second poll: nothing is due yet.
     assert run_due_worker_tasks(conn, clock=clock, settings=settings) == []
@@ -131,7 +134,18 @@ def test_report_daily_task_writes_file_updates_runtime_and_alerts(conn, settings
     assert len(sent[0].splitlines()) <= 15
 
 
-def test_report_weekly_task_runs_monday_and_skips_other_days(conn, settings):
+def test_fresh_weekly_task_catches_up_on_scheduled_weekday(conn, settings):
+    # Monday 2026-12-21 08:15 CST = 00:15 UTC, just after the weekly slot.
+    monday = FixedClock(datetime(2026, 12, 21, 0, 15, tzinfo=timezone.utc))
+    results = run_due_worker_tasks(conn, clock=monday, settings=settings)
+    by_key = {r.task_key: r for r in results}
+    assert by_key["report_weekly"].status == "ok"
+    task = tasks_repo.get_task(conn, "report_weekly")
+    assert task["last_status"] == "ok"
+    assert task["next_run_at"] == "2026-12-28T00:10:00Z"
+
+
+def test_report_weekly_task_runs_weekly_on_monday(conn, settings):
     _defer_all_tasks(conn)
     _make_task_due(conn, "report_weekly")
     monday = FixedClock(datetime(2026, 12, 21, 0, 10, tzinfo=timezone.utc))
@@ -142,19 +156,18 @@ def test_report_weekly_task_runs_monday_and_skips_other_days(conn, settings):
     monday_path = settings.db_path.parent / "reports" / "report_weekly-20261221.md"
     assert monday_path.exists()
     assert monday_path.read_text(encoding="utf-8").startswith("# SIE 周报")
+    task = tasks_repo.get_task(conn, "report_weekly")
+    assert task["last_status"] == "ok"
+    assert task["last_run_at"] == monday.now_iso()
+    assert task["next_run_at"] == "2026-12-28T00:10:00Z"
 
-    _defer_all_tasks(conn)
-    _make_task_due(conn, "report_weekly")
     tuesday = FixedClock(datetime(2026, 12, 22, 0, 11, tzinfo=timezone.utc))
-    results2 = run_due_worker_tasks(conn, clock=tuesday, settings=settings)
-    assert len(results2) == 1
-    assert results2[0].status == "skipped"
-    assert results2[0].detail == "not monday"
+    assert run_due_worker_tasks(conn, clock=tuesday, settings=settings) == []
     assert not (settings.db_path.parent / "reports" / "report_weekly-20261222.md").exists()
     task = tasks_repo.get_task(conn, "report_weekly")
-    assert task["last_status"] == "skipped"
-    assert task["last_run_at"] == tuesday.now_iso()
-    assert task["next_run_at"] == "2026-12-23T00:10:00Z"
+    assert task["last_status"] == "ok"
+    assert task["last_run_at"] == monday.now_iso()
+    assert task["next_run_at"] == "2026-12-28T00:10:00Z"
 
 
 def test_worker_tasks_dry_run_no_writes(conn, clock, settings):

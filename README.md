@@ -219,7 +219,7 @@ data/reports/report_weekly-YYYYMMDD.md
 | `pipeline_full` | 每天 02:20 | 30 天窗口全量重建分析包 |
 | `backup` | 每天 03:10 | SQLite 备份，默认保留 14 份 |
 | `report_daily` | 每天 07:10 | 写入日报文件，配置 Telegram 时发送 15 行摘要 |
-| `report_weekly` | 每天 08:10 检查 | 仅周一生成周报 |
+| `report_weekly` | 每周一 08:10 | 生成周报 |
 
 采集/处理/打包/分析都受预算和上限保护：
 
@@ -238,11 +238,11 @@ data/reports/report_weekly-YYYYMMDD.md
 - `stackexchange`：Stack Exchange / Stack Overflow（启用）
 - `kr36_rss`：36氪 RSS 资讯（默认关闭，通用 RSS 适配器）
 - `appstore_cn`：中国区 App Store 商家侧评论（启用，1–3 星差评）
-- `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
+- `jd_csv`：人工导入招聘 JD CSV（默认关闭；当前无生产 CSV，导入后再 `source enable`）
 - `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）
 - `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`：内容模式 RSS 资讯源（启用）
 - `saastr_rss`（403 封禁）、`kr36_rss`（feed 缺 pubDate）：内容模式 RSS 资讯源（默认关闭）
-- 每个来源通过 `sources.route`（`demand`/`content`）标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。content 来源还可通过 `sources.content_daily_job_limit` 配置单源每日上限，在 build 和 claim 阶段同时生效。
+- 每个来源通过 `sources.route`（`demand`/`content`）标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。content 来源在配置中显式设置 `sources.content_daily_job_limit: 3`（单源每日上限，build 和 claim 阶段同时生效；列为 NULL 时仅受全局上限约束），`sie source list` 会展示 route 与单源上限。
 
 常用命令：
 
@@ -334,7 +334,7 @@ SIE_DATASET=test .venv/bin/sie report daily
 | `SIE_OUTPUT_PRICE_PER_MTOK` | `1.20` | 输出单价（美元/百万 token） |
 | `SIE_DAILY_CALL_LIMIT` | `45` | 每日模型调用上限 |
 | `SIE_MONTHLY_USD_LIMIT` | `3.0` | 每月模型费用上限 |
-| `SIE_CONTENT_DAILY_JOB_LIMIT` | `15` | 每日 content 路由单条分析包上限（按优先级取前 N，0 为关闭 content 单条分析） |
+| `SIE_CONTENT_DAILY_JOB_LIMIT` | `15` | 每日 content 路由单条分析包全局上限（按优先级取前 N，0 为关闭 content 单条分析）；单源上限由 `sources.content_daily_job_limit` 控制 |
 | `SIE_MAX_INPUT_TOKENS` | `30000` | 单次输入 token 上限 |
 | `SIE_MAX_OUTPUT_TOKENS` | `3000` | 单次输出 token 上限 |
 | `SIE_MAX_JOBS_PER_BUILD` | `120` | 单次 build 最大新建任务数 |

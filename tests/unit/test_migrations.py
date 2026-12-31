@@ -72,7 +72,7 @@ def test_migrations_seed_worker_schedules_and_are_idempotent(tmp_path):
             '{"kind":"daily","at":"07:10","tz":"Asia/Shanghai"}'
         )
         assert rows["report_weekly"]["schedule_json"] == (
-            '{"kind":"daily","at":"08:10","tz":"Asia/Shanghai"}'
+            '{"kind":"weekly","weekday":1,"at":"08:10","tz":"Asia/Shanghai"}'
         )
     finally:
         conn.close()

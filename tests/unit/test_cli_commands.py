@@ -68,6 +68,22 @@ def test_cli_source_import_process_build_report_backup(tmp_path, monkeypatch, ca
     conn.close()
 
 
+def test_cli_source_list_shows_route_and_content_limit(tmp_path, monkeypatch, capsys):
+    _env(monkeypatch, tmp_path)
+    assert main(["db", "migrate"]) == 0
+    assert main([
+        "source", "add", "--key", "content_src", "--name", "Content", "--kind", "feed",
+        "--route", "content", "--content-daily-job-limit", "3",
+        "--schedule", '{"kind":"interval","minutes":60}',
+        "--terms-url", "https://example.test/terms", "--verified-at", "2026-12-17",
+    ]) == 0
+    assert main(["source", "list"]) == 0
+    out = capsys.readouterr().out
+    fields = next(line for line in out.splitlines() if line.startswith("content_src")).split("\t")
+    assert fields[2] == "content"
+    assert fields[4] == "3"
+
+
 def test_cli_rejects_invalid_params(tmp_path, monkeypatch):
     _env(monkeypatch, tmp_path)
     assert main(["db", "migrate"]) == 0

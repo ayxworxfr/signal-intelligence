@@ -44,7 +44,24 @@ def validate_schedule(schedule: Any) -> dict[str, Any]:
         except ZoneInfoNotFoundError as exc:
             raise ConfigError(f"unknown timezone: {tz}") from exc
         return {"kind": "daily", "at": at, "tz": tz}
-    raise ConfigError("schedule kind must be interval or daily")
+    if kind == "weekly":
+        if set(schedule.keys()) != {"kind", "weekday", "at", "tz"}:
+            raise ConfigError("weekly schedule requires exactly kind, weekday, at and tz")
+        weekday = schedule.get("weekday")
+        if isinstance(weekday, bool) or not isinstance(weekday, int) or not 1 <= weekday <= 7:
+            raise ConfigError("weekly schedule weekday must be an integer 1-7 (Monday=1)")
+        at = schedule.get("at")
+        if not isinstance(at, str) or not _AT_RE.match(at):
+            raise ConfigError("weekly schedule at must be HH:MM")
+        tz = schedule.get("tz")
+        if not isinstance(tz, str) or not tz:
+            raise ConfigError("weekly schedule requires an IANA tz")
+        try:
+            ZoneInfo(tz)
+        except ZoneInfoNotFoundError as exc:
+            raise ConfigError(f"unknown timezone: {tz}") from exc
+        return {"kind": "weekly", "weekday": weekday, "at": at, "tz": tz}
+    raise ConfigError("schedule kind must be interval, daily or weekly")
 
 
 def parse_schedule_json(value: str | dict[str, Any]) -> dict[str, Any]:
@@ -66,9 +83,17 @@ def next_run_at(schedule: str | dict[str, Any], now: datetime | str) -> str:
     tz = ZoneInfo(spec["tz"])
     hour, minute = (int(part) for part in spec["at"].split(":"))
     local_now = now_dt.astimezone(tz)
-    candidate = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if candidate <= local_now:
-        candidate = candidate + timedelta(days=1)
+    if spec["kind"] == "daily":
+        candidate = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if candidate <= local_now:
+            candidate = candidate + timedelta(days=1)
+    else:
+        days_ahead = (spec["weekday"] - 1 - local_now.weekday()) % 7
+        candidate = (local_now + timedelta(days=days_ahead)).replace(
+            hour=hour, minute=minute, second=0, microsecond=0
+        )
+        if candidate <= local_now:
+            candidate = candidate + timedelta(days=7)
     # Re-anchor through the timezone to handle DST transitions safely.
     candidate = candidate.astimezone(timezone.utc).astimezone(tz)
     return to_iso(candidate)

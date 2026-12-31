@@ -111,7 +111,7 @@ sources
 
 ## 来源与数据集隔离
 
-- 来源定义在 `config/sources.yaml`。当前启用：需求源 `hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，内容源 `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`；`saastr_rss`、`kr36_rss` 与 `github` 默认关闭。来源的 `route: demand|content` 存于 `sources.route` 列；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
+- 来源定义在 `config/sources.yaml`。当前启用：需求源 `hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论），内容源 `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`；`jd_csv`（缺少生产 CSV 时保持关闭）、`saastr_rss`、`kr36_rss` 与 `github` 默认关闭。来源的 `route: demand|content` 存于 `sources.route` 列，content 源在配置中显式设置 `content_daily_job_limit: 3`（NULL 仅表示回退到全局上限）；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
 - 新增来源适配器时实现 `fetch(ctx) -> FetchResult` 和 `probe(ctx)`，必须使用 `ctx.http`（走统一预算和 deadline），用 `ctx.limit` 截断候选，捕获 `RequestLimitError`/`DeadlineExceeded`/`AdapterError` 并设置 `partial_reason`。然后在 `sources/service.py::resolve_adapter` 注册分支。
 - 适配器产生的 `RawCandidate.payload` 应能被 `normalize.py` 的通用字段（`external_id`、`title`、`body`、`source_url`、`published_at`、`metadata` 等）正确消费；`url` 用于原始追溯。
 - `sources.kind == 'csv'` 是人工来源，调度器会自动跳过，只能用 `sie import csv` 导入。启用来源必须有 `terms_url` 和 `verified_at`。
@@ -145,7 +145,7 @@ sources
 - `pipeline_full`：每天 02:20，30 天窗口重建。
 - `backup`：每天 03:10，SQLite 在线备份保留 14 份。
 - `report_daily`：每天 07:10，写 `data/reports/report_daily-YYYYMMDD.md`，配置 Telegram 时发摘要。
-- `report_weekly`：每天 08:10 检查，仅周一生成周报。
+- `report_weekly`：每周一 08:10（`schedule_json` 为 `{"kind":"weekly","weekday":1,...}`）生成周报。
 
 报告文件写入数据库同级的 `reports/` 目录（生产即 `data/reports/`）。Telegram 推送要求 `TELEGRAM_BOT_TOKEN` 和 `TELEGRAM_CHAT_ID` 同时配置；健康检查告警也走 Telegram。
 

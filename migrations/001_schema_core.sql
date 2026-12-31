@@ -327,7 +327,7 @@ VALUES
   ('pipeline_full', '{"kind":"daily","at":"02:20","tz":"Asia/Shanghai"}', NULL, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z'),
   ('backup',        '{"kind":"daily","at":"03:10","tz":"Asia/Shanghai"}', NULL, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z'),
   ('report_daily',  '{"kind":"daily","at":"07:10","tz":"Asia/Shanghai"}', NULL, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z'),
-  ('report_weekly', '{"kind":"daily","at":"08:10","tz":"Asia/Shanghai"}', NULL, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z');
+  ('report_weekly', '{"kind":"weekly","weekday":1,"at":"08:10","tz":"Asia/Shanghai"}', NULL, '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z');
 
 -- 视图：队列健康
 CREATE VIEW v_queue_stats AS
