@@ -580,3 +580,70 @@ def test_content_per_source_daily_limit_caps_huxiu_but_allows_other_sources(conn
     clock.set(datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc))
     next_day = build_bundles(conn, clock=clock, settings=settings)
     assert next_day.singles_created == 1
+
+
+def test_content_selection_round_robins_sources_and_respects_burst_headroom(conn, clock, settings):
+    settings.content_daily_job_limit = 2
+    burst = make_source(
+        conn,
+        clock,
+        key="simon_willison_rss",
+        kind="feed",
+        route="content",
+        content_daily_job_limit=10,
+    )
+    deep = make_source(
+        conn,
+        clock,
+        key="latent_space_rss",
+        kind="feed",
+        route="content",
+        content_daily_job_limit=8,
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        burst["id"],
+        external_id="burst-high-1",
+        body=(
+            "Our team pays $400 a month for a spreadsheet subscription to track customer orders "
+            "every week, and the entries are often wrong."
+        ),
+        author="alice",
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        burst["id"],
+        external_id="burst-high-2",
+        body="We spend $500 monthly on a legacy billing service that keeps losing our invoices and support is slow.",
+        author="bob",
+    )
+    insert_hn_raw(
+        conn,
+        clock,
+        deep["id"],
+        external_id="deep-low",
+        body=(
+            "Our small accounting firm manually reconciles invoices every week and it takes "
+            "too much time for our staff."
+        ),
+        author="carol",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=20)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 2
+    rows = conn.execute(
+        """
+        SELECT s.source_key, COUNT(*) AS n
+        FROM signal_bundles b
+        JOIN bundle_members bm ON bm.bundle_id = b.id
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
+        WHERE b.bundle_type = 'single'
+        GROUP BY s.source_key
+        """
+    ).fetchall()
+    counts = {row["source_key"]: row["n"] for row in rows}
+    assert counts == {"simon_willison_rss": 1, "latent_space_rss": 1}

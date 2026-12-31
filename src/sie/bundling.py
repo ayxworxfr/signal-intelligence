@@ -173,6 +173,61 @@ def _content_single_jobs_by_source_between(
     return {int(row["source_id"]): int(row["jobs"] or 0) for row in rows}
 
 
+def _select_content_candidates(
+    candidate_ids: set[int],
+    records: dict[int, dict[str, Any]],
+    *,
+    source_limits: dict[int, int],
+    used_by_source: dict[int, int],
+    limit: int,
+    sort_key,
+) -> list[int]:
+    """Pick content singles round-robin across sources, honoring per-source caps.
+
+    Every source with candidates gets a turn before any source gets a second,
+    so a bursty feed cannot take another source's daily slots. Per-source caps
+    remain hard ceilings; their sum can exceed the global limit to leave burst
+    headroom without starving slower/deeper sources.
+    """
+    groups: dict[int | None, list[int]] = {}
+    for sid in candidate_ids:
+        record = records[sid]
+        source_id = int(record["source_id"]) if record.get("source_id") is not None else None
+        if source_id in source_limits and used_by_source.get(source_id, 0) >= source_limits[source_id]:
+            continue
+        groups.setdefault(source_id, []).append(sid)
+    for group in groups.values():
+        group.sort(key=sort_key)
+
+    picked: list[int] = []
+    used = {
+        source_id: used_by_source.get(source_id, 0) if source_id is not None else 0
+        for source_id in groups
+    }
+    while len(picked) < limit and groups:
+        ordered_sources = sorted(groups, key=lambda src: sort_key(groups[src][0]))
+        progressed = False
+        for source_id in ordered_sources:
+            if len(picked) >= limit:
+                break
+            group = groups.get(source_id)
+            if not group:
+                continue
+            if source_id is not None and source_id in source_limits:
+                if used[source_id] >= source_limits[source_id]:
+                    del groups[source_id]
+                    continue
+            picked.append(group.pop(0))
+            if source_id is not None:
+                used[source_id] = used[source_id] + 1
+            progressed = True
+            if not group:
+                del groups[source_id]
+        if not progressed:
+            break
+    return picked
+
+
 def _single_bundle_eligible(record: dict[str, Any], route: str = "demand") -> bool:
     """Content-route signals bypass E grade; demand keeps E3/E2+commercial gate."""
     if str(route or "demand").strip().lower() == "content":
@@ -538,8 +593,9 @@ def build_bundles(
             if supersede:
                 stats.superseded += len(supersede_ids)
 
-    # Content-route singles bypass the E gate but are capped per local day by
-    # priority so large feeds cannot flood the model queue.
+    # Content-route singles bypass the E gate. Pick them round-robin across
+    # sources under per-source burst caps so a large feed cannot flood the model
+    # queue or starve slower/deeper sources.
     content_single_ids = fast_content_ids | (content_pending_ids - clustered_ids)
     if content_single_ids:
         window = budget_window(
@@ -554,6 +610,19 @@ def build_bundles(
         content_source_limits = sources_repo.content_daily_limits(conn)
         remaining_content_jobs = max(0, content_limit - content_jobs_today)
         if remaining_content_jobs > 0:
+            existing_single_ids = {
+                int(row[0])
+                for row in conn.execute(
+                    """
+                    SELECT bm.signal_id
+                    FROM signal_bundles b
+                    JOIN bundle_members bm ON bm.bundle_id = b.id
+                    WHERE b.bundle_type = 'single'
+                    """
+                ).fetchall()
+            }
+            selectable = content_single_ids - existing_single_ids
+
             def content_single_key(sid: int) -> tuple[int, int]:
                 record = records[sid]
                 times = _parse_ts(_member_time(record))
@@ -563,21 +632,16 @@ def build_bundles(
                 )
                 return (-pkey, sid)
 
-            created_content = 0
-            created_by_source: dict[int, int] = {}
-            for sid in sorted(content_single_ids, key=content_single_key):
-                if created_content >= remaining_content_jobs:
-                    break
-                record = records[sid]
-                source_id = int(record["source_id"]) if record.get("source_id") is not None else None
-                if source_id is not None and source_id in content_source_limits:
-                    used_by_source = content_jobs_by_source.get(source_id, 0) + created_by_source.get(source_id, 0)
-                    if used_by_source >= content_source_limits[source_id]:
-                        continue
-                if create_single(record):
-                    created_content += 1
-                    if source_id is not None:
-                        created_by_source[source_id] = created_by_source.get(source_id, 0) + 1
+            candidates = _select_content_candidates(
+                selectable,
+                records,
+                source_limits=content_source_limits,
+                used_by_source=content_jobs_by_source,
+                limit=remaining_content_jobs,
+                sort_key=content_single_key,
+            )
+            for sid in candidates:
+                create_single(records[sid])
 
     if not dry_run:
         _enforce_job_budget(conn, created_jobs, settings=settings, stats=stats)

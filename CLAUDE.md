@@ -111,7 +111,7 @@ sources
 
 ## 来源与数据集隔离
 
-- 来源定义在 `config/sources.yaml`。当前启用：需求源 `hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论），内容源 `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`；`jd_csv`（缺少生产 CSV 时保持关闭）、`saastr_rss`、`kr36_rss` 与 `github` 默认关闭。来源的 `route: demand|content` 存于 `sources.route` 列，content 源在配置中显式设置 `content_daily_job_limit: 3`（NULL 仅表示回退到全局上限）；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
+- 来源定义在 `config/sources.yaml`。当前启用：需求源 `hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论），内容源 `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`；`jd_csv`（缺少生产 CSV 时保持关闭）、`saastr_rss`、`kr36_rss` 与 `github` 默认关闭。来源的 `route: demand|content` 存于 `sources.route` 列，content 源在配置中设置单源每日突发上限（Simon 10、Latent 8、Pragmatic 8、Woshipm 5、Lenny 4，合计大于全局 15 留余量；NULL 仅表示回退到全局上限）；build 对 content 单条包按来源轮转、每轮每源最多 1 条，单源上限仍是硬顶，避免突发源按优先级挤占其他源并保证长文源有轮次；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
 - 新增来源适配器时实现 `fetch(ctx) -> FetchResult` 和 `probe(ctx)`，必须使用 `ctx.http`（走统一预算和 deadline），用 `ctx.limit` 截断候选，捕获 `RequestLimitError`/`DeadlineExceeded`/`AdapterError` 并设置 `partial_reason`。然后在 `sources/service.py::resolve_adapter` 注册分支。
 - 适配器产生的 `RawCandidate.payload` 应能被 `normalize.py` 的通用字段（`external_id`、`title`、`body`、`source_url`、`published_at`、`metadata` 等）正确消费；`url` 用于原始追溯。
 - `sources.kind == 'csv'` 是人工来源，调度器会自动跳过，只能用 `sie import csv` 导入。启用来源必须有 `terms_url` 和 `verified_at`。
@@ -126,7 +126,7 @@ sources
 
 - 所有模型调用只经过 `src/sie/gateway/client.py::AiGateway`；不要在别处直接调用 DeepSeek。
 - 默认模型 `deepseek-chat`，`temperature=0`，要求 JSON。调用前查本地缓存：key 由 `input_hash + prompt_version + schema_version + model_name + task_type` 构成；命中缓存仍写 `ai_usage`（`cache_hit=1`，费用 0）。
-- 预算闸门（`gateway/budget.py`）：默认日调用上限 45、月费用上限 `$3`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。`build_bundles` 对 content 路由单条包另设每日上限 `SIE_CONTENT_DAILY_JOB_LIMIT`（默认 15，按 priority_key 取前 N），并支持在 `sources.content_daily_job_limit` 列设置单源每日上限（build 选包和 runner claim 两处同时生效），避免大 RSS feed 一次灌满模型队列；模型返回 `finish_reason=length` 的截断输出不再重试。
+- 预算闸门（`gateway/budget.py`）：默认日调用上限 45、月费用上限 `$3`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。`build_bundles` 对 content 路由单条包另设每日全局上限 `SIE_CONTENT_DAILY_JOB_LIMIT`（默认 15），在 `sources.content_daily_job_limit` 列设置单源每日突发上限（build 选包和 runner claim 两处同时生效），选包按来源轮转而非全局 priority 抢占，避免大 RSS feed 一次灌满模型队列或挤掉慢更/长文源；Prompt 的单条正文超过 12000 字符截断，防止长文超过输入预算阻塞队列；模型返回 `finish_reason=length` 的截断输出不再重试。
 - HTTP 429/5xx/网络超时重试最多 3 次（间隔 2/4/8 秒）；其余 4xx 不重试。失败请求也写 `ai_usage`。
 - 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 默认 `prompts/analysis_v2.txt`（v2 增加输出简洁预算与各字段长度/数量上限，避免单篇长文 JSON 超过 3000 token 被截断；模板必须与任务 `prompt_version` 精确匹配，缺文件直接报错，不回退旧模板），输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
 - 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 经空白与标点归一化后是原文连续子串、长度 10–200、type 与 field_path 匹配、语言匹配等）。

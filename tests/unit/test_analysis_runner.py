@@ -7,11 +7,12 @@ import time
 import pytest
 
 from conftest import insert_hn_raw, make_source, valid_model_output
-from sie.analysis.prompt import load_template, template_path
+from sie.analysis.prompt import build_messages, load_template, template_path
 from sie.analysis.runner import LeaseHeartbeat, claim_job, run_analysis_queue
 from sie.bundling import build_bundles
 from sie.errors import ConfigError
 from sie.gateway.client import GatewayResult
+from sie.gateway.usage import estimate_messages_tokens
 from sie.process import run_process
 from sie.repositories import analyses as analyses_repo
 from sie.repositories import bundles as bundles_repo
@@ -88,6 +89,24 @@ def test_runner_uses_v2_prompt_and_missing_template_is_an_error(conn, clock, set
     prompt_text = gw.calls[0]["messages"][1]["content"]
     assert "Output budget" in prompt_text
     assert "Task type: full" in prompt_text
+
+
+def test_long_content_body_is_truncated_to_fit_input_budget(conn, clock, settings):
+    source = make_source(conn, clock, key="latent_space_rss", kind="feed", route="content")
+    body = (
+        "Our team pays $500 monthly for a manual reporting workflow that keeps losing data. "
+        * 600
+    )
+    insert_hn_raw(conn, clock, source["id"], external_id="long-form", body=body, author="alice")
+    run_process(conn, clock=clock, settings=settings, limit=10)
+    build_bundles(conn, clock=clock, settings=settings)
+    job = jobs_repo.list_jobs(conn)[0]
+    bundle = bundles_repo.get_bundle(conn, int(job["bundle_id"]))
+    messages = build_messages(conn, bundle, task_type="full", settings=settings)
+    prompt = messages[1]["content"]
+    assert "正文已截断" in prompt
+    assert len(prompt) < 22000
+    assert estimate_messages_tokens(messages) <= settings.max_input_tokens
 
 
 def test_runner_validation_failure_backoff_then_needs_review(conn, clock, settings):

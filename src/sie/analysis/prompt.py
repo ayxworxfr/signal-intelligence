@@ -13,6 +13,9 @@ from ..repositories import rules as rules_repo
 from ..repositories import signals as signals_repo
 
 
+MAX_SIGNAL_BODY_CHARS = 12000
+
+
 def template_path(settings: Any, prompt_version: str | None = None) -> Path:
     prompts_dir = Path(getattr(settings, "prompts_dir", "prompts"))
     version = prompt_version or getattr(settings, "prompt_version", "v2")
@@ -32,12 +35,17 @@ def _signal_payload(conn, signal_id: int) -> dict[str, Any]:
         return {"signal_id": signal_id, "missing": True}
     processing = rules_repo.get_latest_processing(conn, signal_id) or {}
     tags = rules_repo.get_tags(conn, int(processing["id"])) if processing.get("id") else []
+    body = signal.get("body")
+    if isinstance(body, str) and len(body) > MAX_SIGNAL_BODY_CHARS:
+        # Long-form pieces must still fit the input budget instead of blocking
+        # the whole queue at the gateway gate.
+        body = body[:MAX_SIGNAL_BODY_CHARS] + "\n\n[正文已截断，仅保留前 12000 字符]"
     return {
         "signal_id": signal_id,
         "source_key": signal.get("source_key"),
         "source_url": signal.get("source_url"),
         "title": signal.get("title"),
-        "body": signal.get("body"),
+        "body": body,
         "lang": signal.get("lang"),
         "content_type": signal.get("content_type"),
         "author_id": signal.get("author_id"),

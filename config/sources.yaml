@@ -51,7 +51,7 @@
   schedule: {kind: interval, minutes: 240}
   quota_limit: 60
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 4
   terms_url: https://36kr.com
   allows_automation: true
   allows_llm: true
@@ -125,7 +125,7 @@
   schedule: {kind: interval, minutes: 240}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 4
   terms_url: https://www.saastr.com
   allows_automation: true
   allows_llm: true
@@ -141,7 +141,7 @@
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 4
   terms_url: https://www.lennysnewsletter.com
   allows_automation: true
   allows_llm: true
@@ -157,7 +157,7 @@
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 5
   terms_url: https://www.woshipm.com
   allows_automation: true
   allows_llm: true
@@ -173,7 +173,7 @@
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 8
   terms_url: https://www.latent.space
   allows_automation: true
   allows_llm: true
@@ -189,7 +189,7 @@
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 10
   terms_url: https://simonwillison.net
   allows_automation: true
   allows_llm: true
@@ -205,7 +205,7 @@
   schedule: {kind: interval, minutes: 360}
   quota_limit: 30
   quota_window_sec: 3600
-  content_daily_job_limit: 3
+  content_daily_job_limit: 8
   terms_url: https://blog.pragmaticengineer.com
   allows_automation: true
   allows_llm: true

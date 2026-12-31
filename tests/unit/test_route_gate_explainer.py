@@ -182,12 +182,23 @@ def test_source_route_validation_and_config_yaml_routes(conn, clock):
         entry = next(item for item in entries if item["source_key"] == key)
         assert entry["schedule"] == {"kind": "interval", "minutes": 360}
         assert entry["enabled"] is True
-        assert entry["content_daily_job_limit"] == 3
+    limits = {entry["source_key"]: entry.get("content_daily_job_limit") for entry in entries}
+    assert limits["simon_willison_rss"] == 10
+    assert limits["latent_space_rss"] == 8
+    assert limits["pragmatic_engineer_rss"] == 8
+    assert limits["woshipm_rss"] == 5
+    assert limits["lenny_rss"] == 4
     for entry in entries:
         if entry["route"] == "content":
-            assert entry["content_daily_job_limit"] == 3
+            assert entry["content_daily_job_limit"] is not None
         else:
             assert entry.get("content_daily_job_limit") is None
+    enabled_content_caps = [
+        entry["content_daily_job_limit"]
+        for entry in entries
+        if entry["route"] == "content" and entry["enabled"] is True
+    ]
+    assert sum(enabled_content_caps) > 15
     jd_csv = next(item for item in entries if item["source_key"] == "jd_csv")
     assert jd_csv["enabled"] is False
     saastr = next(entry for entry in entries if entry["source_key"] == "saastr_rss")
