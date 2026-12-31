@@ -117,6 +117,14 @@ def _validate_source_input(data: dict[str, Any], *, existing_keys: set[str] | No
             raise ConfigError("source route must be demand or content")
         # Persisted inside config_json: no schema migration / new column required.
         config["route"] = route
+    if config.get("content_daily_job_limit") is not None:
+        try:
+            content_limit = int(config["content_daily_job_limit"])
+        except (TypeError, ValueError) as exc:
+            raise ConfigError("content_daily_job_limit must be an integer") from exc
+        if content_limit < 0:
+            raise ConfigError("content_daily_job_limit must be >= 0")
+        config["content_daily_job_limit"] = content_limit
     return {
         "source_key": key,
         "display_name": display_name,

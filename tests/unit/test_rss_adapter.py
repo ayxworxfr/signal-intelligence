@@ -168,7 +168,7 @@ def test_sources_yaml_defines_kr36_rss_feed():
     assert kr36["terms_url"]
     appstore = next(item for item in entries if item["source_key"] == "appstore_cn")
     assert appstore["enabled"] is True
-    assert appstore["schedule"]["minutes"] == 120
+    assert appstore["schedule"]["minutes"] == 360
     assert appstore["config"]["max_rating"] == 3
     assert appstore["config"]["app_ids"] == [
         "869802614",

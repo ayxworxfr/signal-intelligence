@@ -26,6 +26,29 @@ def source_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
     return data
 
 
+def content_daily_limits(conn: sqlite3.Connection) -> dict[int, int]:
+    """Return per-source daily content analysis limits from config_json."""
+    rows = conn.execute("SELECT id, config_json FROM sources").fetchall()
+    limits: dict[int, int] = {}
+    for row in rows:
+        try:
+            config = json.loads(row["config_json"] or "{}")
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if not isinstance(config, dict):
+            continue
+        raw = config.get("content_daily_job_limit")
+        if raw is None:
+            continue
+        try:
+            limit = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if limit >= 0:
+            limits[int(row["id"])] = limit
+    return limits
+
+
 def list_sources(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT * FROM sources ORDER BY source_key").fetchall()
     return [source_row(row) or {} for row in rows]

@@ -17,6 +17,7 @@ from .repositories import feedback as feedback_repo
 from .repositories import jobs as jobs_repo
 from .repositories import relations as relations_repo
 from .repositories import rules as rules_repo
+from .repositories import sources as sources_repo
 from .logging import get_logger
 from .relations import run_similarity, similarity_candidate_pairs
 from .scoring import (
@@ -153,21 +154,21 @@ def _source_route_map(conn) -> dict[int, str]:
     return routes
 
 
-def _content_single_jobs_between(
+def _content_single_jobs_by_source_between(
     conn,
     source_routes: dict[int, str],
     start_iso: str,
     end_iso: str,
-) -> int:
+) -> dict[int, int]:
     content_source_ids = sorted(
         source_id for source_id, route in source_routes.items() if route == "content"
     )
     if not content_source_ids:
-        return 0
+        return {}
     placeholders = ",".join("?" for _ in content_source_ids)
-    row = conn.execute(
+    rows = conn.execute(
         f"""
-        SELECT COUNT(DISTINCT j.id)
+        SELECT r.source_id AS source_id, COUNT(DISTINCT j.id) AS jobs
         FROM analysis_jobs j
         JOIN signal_bundles b ON b.id = j.bundle_id
         JOIN bundle_members bm ON bm.bundle_id = b.id
@@ -176,10 +177,11 @@ def _content_single_jobs_between(
         WHERE b.bundle_type = 'single'
           AND r.source_id IN ({placeholders})
           AND j.create_time >= ? AND j.create_time < ?
+        GROUP BY r.source_id
         """,
         (*content_source_ids, start_iso, end_iso),
-    ).fetchone()
-    return int(row[0] or 0)
+    ).fetchall()
+    return {int(row["source_id"]): int(row["jobs"] or 0) for row in rows}
 
 
 def _single_bundle_eligible(record: dict[str, Any], route: str = "demand") -> bool:
@@ -559,10 +561,12 @@ def build_bundles(
             clock.now(), str(getattr(settings, "display_tz", "Asia/Shanghai") or "Asia/Shanghai")
         )
         day_end_iso = to_iso(window.day_start + timedelta(days=1))
-        content_jobs_today = _content_single_jobs_between(
+        content_jobs_by_source = _content_single_jobs_by_source_between(
             conn, source_routes, window.day_start_iso, day_end_iso
         )
+        content_jobs_today = sum(content_jobs_by_source.values())
         content_limit = int(getattr(settings, "content_daily_job_limit", 20))
+        content_source_limits = sources_repo.content_daily_limits(conn)
         remaining_content_jobs = max(0, content_limit - content_jobs_today)
         if remaining_content_jobs > 0:
             def content_single_key(sid: int) -> tuple[int, int]:
@@ -575,11 +579,20 @@ def build_bundles(
                 return (-pkey, sid)
 
             created_content = 0
+            created_by_source: dict[int, int] = {}
             for sid in sorted(content_single_ids, key=content_single_key):
                 if created_content >= remaining_content_jobs:
                     break
-                if create_single(records[sid]):
+                record = records[sid]
+                source_id = int(record["source_id"]) if record.get("source_id") is not None else None
+                if source_id is not None and source_id in content_source_limits:
+                    used_by_source = content_jobs_by_source.get(source_id, 0) + created_by_source.get(source_id, 0)
+                    if used_by_source >= content_source_limits[source_id]:
+                        continue
+                if create_single(record):
                     created_content += 1
+                    if source_id is not None:
+                        created_by_source[source_id] = created_by_source.get(source_id, 0) + 1
 
     if not dry_run:
         _enforce_job_budget(conn, created_jobs, settings=settings, stats=stats)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -32,11 +33,64 @@ UPDATE analysis_jobs
             AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
         )
       )
+      AND (
+        ? = 0
+        OR NOT (
+          EXISTS (
+            SELECT 1 FROM bundle_members bm
+            JOIN normalized_signals n ON n.id = bm.signal_id
+            JOIN raw_signals r ON r.id = n.raw_id
+            JOIN sources s ON s.id = r.source_id
+            WHERE bm.bundle_id = analysis_jobs.bundle_id
+              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') = 'content'
+              AND s.id IN (SELECT value FROM json_each(?))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM bundle_members bm
+            JOIN normalized_signals n ON n.id = bm.signal_id
+            JOIN raw_signals r ON r.id = n.raw_id
+            JOIN sources s ON s.id = r.source_id
+            WHERE bm.bundle_id = analysis_jobs.bundle_id
+              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+          )
+        )
+      )
     ORDER BY priority_key DESC, id ASC
     LIMIT 1
  )
 RETURNING id, bundle_id, attempts, task_type, input_hash, prompt_version, schema_version, model_name
 """
+
+
+def content_jobs_started_by_source_between(
+    conn: sqlite3.Connection,
+    start_iso: str,
+    end_iso: str,
+) -> dict[int, int]:
+    """Count content-only analysis jobs started per content source in a local-day window."""
+    rows = conn.execute(
+        """
+        SELECT r.source_id AS source_id, COUNT(DISTINCT j.id) AS jobs
+        FROM analysis_jobs j
+        JOIN bundle_members bm ON bm.bundle_id = j.bundle_id
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
+        WHERE j.started_at >= ? AND j.started_at < ?
+          AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') = 'content'
+          AND NOT EXISTS (
+            SELECT 1 FROM bundle_members bm2
+            JOIN normalized_signals n2 ON n2.id = bm2.signal_id
+            JOIN raw_signals r2 ON r2.id = n2.raw_id
+            JOIN sources s2 ON s2.id = r2.source_id
+            WHERE bm2.bundle_id = j.bundle_id
+              AND COALESCE(json_extract(s2.config_json, '$.route'), 'demand') <> 'content'
+          )
+        GROUP BY r.source_id
+        """,
+        (start_iso, end_iso),
+    ).fetchall()
+    return {int(row["source_id"]): int(row["jobs"] or 0) for row in rows}
 
 
 def content_jobs_started_between(
@@ -119,10 +173,12 @@ def claim_job(
     lease_minutes: int = 10,
     max_attempts: int = 3,
     exclude_content: bool = False,
+    capped_content_source_ids: list[int] | None = None,
 ) -> dict[str, Any] | None:
     now = parse_iso(now_iso)
     assert now is not None
     expires = to_iso(now + timedelta(minutes=lease_minutes))
+    capped_ids = sorted({int(source_id) for source_id in (capped_content_source_ids or [])})
     with transaction(conn):
         row = conn.execute(
             CLAIM_SQL,
@@ -135,6 +191,8 @@ def claim_job(
                 now_iso,
                 now_iso,
                 1 if exclude_content else 0,
+                1 if capped_ids else 0,
+                json.dumps(capped_ids),
             ),
         ).fetchone()
     return dict(row) if row else None

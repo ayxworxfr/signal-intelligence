@@ -19,6 +19,7 @@ from ..logging import get_logger, sanitize_error
 from ..repositories import analyses as analyses_repo
 from ..repositories import bundles as bundles_repo
 from ..repositories import jobs as jobs_repo
+from ..repositories import sources as sources_repo
 from .hard_rules import check_hard_rules
 from .prompt import build_messages, independent_author_count
 from .schema import SchemaValidationError, parse_output
@@ -145,7 +146,13 @@ def _next_retry_at(clock: Clock, attempts: int, settings) -> str:
 
 
 def claim_job(
-    conn, *, owner: str, clock: Clock, settings, exclude_content: bool = False
+    conn,
+    *,
+    owner: str,
+    clock: Clock,
+    settings,
+    exclude_content: bool = False,
+    capped_content_source_ids: list[int] | None = None,
 ) -> dict | None:
     return jobs_repo.claim_job(
         conn,
@@ -154,6 +161,7 @@ def claim_job(
         lease_minutes=settings.lease_minutes,
         max_attempts=settings.max_attempts,
         exclude_content=exclude_content,
+        capped_content_source_ids=capped_content_source_ids,
     )
 
 
@@ -279,26 +287,39 @@ def run_analysis_queue(
     owner = owner or f"worker:{uuid.uuid4()}"
     logger = get_logger()
 
+    content_source_limits = sources_repo.content_daily_limits(conn)
     try:
         for _ in range(limit):
             exclude_content = False
+            capped_content_source_ids: list[int] = []
             content_limit = int(getattr(settings, "content_daily_job_limit", 15))
-            if content_limit >= 0:
+            if content_limit >= 0 or content_source_limits:
                 window = budget_window(
                     clock.now(),
                     str(getattr(settings, "display_tz", "Asia/Shanghai") or "Asia/Shanghai"),
                 )
                 day_end_iso = to_iso(window.day_start + timedelta(days=1))
-                content_started = jobs_repo.content_jobs_started_between(
-                    conn, window.day_start_iso, day_end_iso
-                )
-                exclude_content = content_started >= content_limit
+                if content_limit >= 0:
+                    content_started = jobs_repo.content_jobs_started_between(
+                        conn, window.day_start_iso, day_end_iso
+                    )
+                    exclude_content = content_started >= content_limit
+                if content_source_limits and not exclude_content:
+                    started_by_source = jobs_repo.content_jobs_started_by_source_between(
+                        conn, window.day_start_iso, day_end_iso
+                    )
+                    capped_content_source_ids = [
+                        source_id
+                        for source_id, source_limit in content_source_limits.items()
+                        if started_by_source.get(source_id, 0) >= source_limit
+                    ]
             job = claim_job(
                 conn,
                 owner=owner,
                 clock=clock,
                 settings=settings,
                 exclude_content=exclude_content,
+                capped_content_source_ids=capped_content_source_ids,
             )
             if job is None:
                 break

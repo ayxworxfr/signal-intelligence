@@ -175,6 +175,20 @@ def test_source_update_from_file_preserves_enabled(conn, clock, tmp_path):
     assert results[0]["enabled"] == 0
 
 
+def test_source_content_daily_job_limit_validation(conn, clock):
+    with pytest.raises(ConfigError, match="content_daily_job_limit"):
+        make_source(
+            conn, clock, key="bad_content", kind="feed", route="content",
+            config={"content_daily_job_limit": -1},
+        )
+    source = make_source(
+        conn, clock, key="capped_content", kind="feed", route="content",
+        config={"content_daily_job_limit": 6},
+    )
+    assert source["config"]["content_daily_job_limit"] == 6
+    assert source["route"] == "content"
+
+
 def test_hn_collect_and_duplicates(conn, clock, settings):
     source = make_source(conn, clock)
     count = {"n": 0}

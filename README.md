@@ -241,7 +241,7 @@ data/reports/report_weekly-YYYYMMDD.md
 - `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
 - `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）
 - `saastr_rss`、`nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`：机会模式 RSS 资讯源（`saastr_rss` 因 403 封禁默认关闭）
-- 每个来源通过 `route: demand|content` 标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。
+- 每个来源通过 `route: demand|content` 标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。content 来源还可在 `sources.config_json` 配置可选的 `content_daily_job_limit` 单源每日上限（当前 `huxiu_rss` 为 6），在 build 和 claim 阶段同时生效。
 
 常用命令：
 
@@ -323,6 +323,7 @@ SIE_DATASET=test .venv/bin/sie report daily
 | `SIE_RULES_DIR` | `rules` | 规则目录 |
 | `SIE_CONFIG_DIR` | `config` | 来源配置目录 |
 | `SIE_PROMPTS_DIR` | `prompts` | Prompt 目录 |
+| `SIE_PROMPT_VERSION` | `v2` | Prompt 模板版本（当前默认 `analysis_v2.txt`） |
 | `SIE_DISPLAY_TZ` | `Asia/Shanghai` | 展示和报告时区 |
 | `SIE_OPERATOR` | `owner` | 人工事件操作者标识 |
 | `DEEPSEEK_API_KEY` | 无 | AI Gateway 使用的模型密钥 |

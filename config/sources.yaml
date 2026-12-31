@@ -27,7 +27,7 @@
   kind: api
   route: demand
   enabled: true
-  schedule: {kind: interval, minutes: 60}
+  schedule: {kind: interval, minutes: 240}
   quota_limit: 300
   quota_window_sec: 86400
   terms_url: https://stackexchange.com/legal/api-site-attribution
@@ -63,7 +63,7 @@
   kind: feed
   route: demand
   enabled: true
-  schedule: {kind: interval, minutes: 120}
+  schedule: {kind: interval, minutes: 360}
   quota_limit: 60
   quota_window_sec: 3600
   terms_url: https://www.apple.com/legal/internet-services/itunes/
@@ -190,3 +190,4 @@
   verified_at: "2026-12-29"
   config:
     url: https://www.huxiu.com/rss/0.xml
+    content_daily_job_limit: 6

@@ -269,3 +269,54 @@ def test_runner_enforces_content_daily_job_limit_at_claim_time(conn, clock, sett
     assert stats.failed == 1
     statuses = sorted(row["status"] for row in jobs_repo.list_jobs(conn))
     assert statuses == ["failed", "pending"]
+
+
+def test_runner_enforces_per_source_content_daily_job_limit_at_claim_time(conn, clock, settings):
+    huxiu = make_source(conn, clock, key="huxiu_rss", kind="feed", route="content")
+    woshipm = make_source(conn, clock, key="woshipm_rss", kind="feed", route="content")
+    insert_hn_raw(
+        conn, clock, huxiu["id"], external_id="huxiu-runner-1",
+        body="Our team pays $400 a month for a spreadsheet subscription to track customer orders every week, and the entries are often wrong.",
+        author="alice",
+    )
+    insert_hn_raw(
+        conn, clock, huxiu["id"], external_id="huxiu-runner-2",
+        body="We spend $500 monthly on a legacy billing service that keeps losing our invoices and support is slow.",
+        author="bob",
+    )
+    insert_hn_raw(
+        conn, clock, woshipm["id"], external_id="woshipm-runner-1",
+        body="Our company needs to build an automated invoice integration for our team and internal reporting workflows.",
+        author="carol",
+    )
+    run_process(conn, clock=clock, settings=settings, limit=20)
+    build_bundles(conn, clock=clock, settings=settings)
+    assert len(jobs_repo.list_jobs(conn)) == 3
+
+    config = conn.execute("SELECT config_json FROM sources WHERE source_key = 'huxiu_rss'").fetchone()[0]
+    updated_config = {**json.loads(config), "content_daily_job_limit": 1}
+    conn.execute(
+        "UPDATE sources SET config_json = ? WHERE source_key = 'huxiu_rss'",
+        (json.dumps(updated_config),),
+    )
+    conn.commit()
+
+    gw = FakeGateway(result=GatewayResult(ok=False, retryable=False, error_code="http_401", http_status=401))
+    stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
+    assert stats.claimed == 2
+    assert stats.failed == 2
+    rows = conn.execute(
+        """
+        SELECT s.source_key, j.status, COUNT(*) AS n
+        FROM analysis_jobs j
+        JOIN bundle_members bm ON bm.bundle_id = j.bundle_id
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
+        GROUP BY s.source_key, j.status
+        """
+    ).fetchall()
+    counts = {(row["source_key"], row["status"]): row["n"] for row in rows}
+    assert counts.get(("huxiu_rss", "failed")) == 1
+    assert counts.get(("huxiu_rss", "pending")) == 1
+    assert counts.get(("woshipm_rss", "failed")) == 1

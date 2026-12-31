@@ -528,3 +528,55 @@ def test_content_daily_job_limit_caps_and_prioritizes(conn, clock, settings):
     next_day = build_bundles(conn, clock=clock, settings=settings)
     assert next_day.singles_created == 1
     assert any(b["max_e_grade"] == "E0" for b in bundles_repo.list_bundles(conn))
+
+
+def test_content_per_source_daily_limit_caps_huxiu_but_allows_other_sources(conn, clock, settings):
+    from datetime import datetime, timezone
+
+    settings.content_daily_job_limit = 2
+    huxiu = make_source(
+        conn,
+        clock,
+        key="huxiu_rss",
+        kind="feed",
+        route="content",
+        config={"content_daily_job_limit": 1},
+    )
+    woshipm = make_source(conn, clock, key="woshipm_rss", kind="feed", route="content")
+    insert_hn_raw(
+        conn, clock, huxiu["id"], external_id="huxiu-high-1",
+        body="Our team pays $400 a month for a spreadsheet subscription to track customer orders every week, and the entries are often wrong.",
+        author="alice",
+    )
+    insert_hn_raw(
+        conn, clock, huxiu["id"], external_id="huxiu-high-2",
+        body="We spend $500 monthly on a legacy billing service that keeps losing our invoices and support is slow.",
+        author="bob",
+    )
+    insert_hn_raw(conn, clock, woshipm["id"], external_id="woshipm-low", body=E0_BODY, author="carol")
+    run_process(conn, clock=clock, settings=settings, limit=20)
+    stats = build_bundles(conn, clock=clock, settings=settings)
+    assert stats.singles_created == 2
+    assert stats.jobs_created == 2
+
+    rows = conn.execute(
+        """
+        SELECT s.source_key, COUNT(*) AS n
+        FROM signal_bundles b
+        JOIN bundle_members bm ON bm.bundle_id = b.id
+        JOIN normalized_signals n ON n.id = bm.signal_id
+        JOIN raw_signals r ON r.id = n.raw_id
+        JOIN sources s ON s.id = r.source_id
+        WHERE b.bundle_type = 'single'
+        GROUP BY s.source_key
+        """
+    ).fetchall()
+    counts = {row["source_key"]: row["n"] for row in rows}
+    assert counts == {"huxiu_rss": 1, "woshipm_rss": 1}
+
+    again = build_bundles(conn, clock=clock, settings=settings)
+    assert again.singles_created == 0
+
+    clock.set(datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc))
+    next_day = build_bundles(conn, clock=clock, settings=settings)
+    assert next_day.singles_created == 1
