@@ -99,10 +99,83 @@ def _gate_tags(*true_names: str, value: str = "false") -> list[dict]:
     ]
 
 
+def test_content_route_skips_commercial_gate_but_keeps_safety_filters():
+    rules = load_all_rules("rules")
+    filters = rules["filters"]
+    body = "A sufficiently long commercial signal body for deterministic filter gate tests."
+    weak_tags = _gate_tags("alternative_signal")
+
+    content = filter_signal(
+        body, filters, lang="en", tags=weak_tags, source_key="simon_willison_rss", route="content"
+    )
+    assert content.status == "accepted"
+    assert content.commercial_gate_bypassed is True
+    assert content.reason is None
+
+    demand = filter_signal(
+        body, filters, lang="en", tags=weak_tags, source_key="simon_willison_rss", route="demand"
+    )
+    assert demand.status == "rejected"
+    assert demand.reason == "weak_commercial_signal"
+
+    assert (
+        filter_signal(
+            "https://example.com/only-link", filters, source_key="simon_willison_rss", route="content"
+        ).reason
+        == "pure_url"
+    )
+    assert (
+        filter_signal("too short", filters, lang="en", route="content").reason
+        == "body_too_short"
+    )
+    assert (
+        filter_signal(
+            body, filters, title="开发者大会开始报名啦", lang="en", route="content"
+        ).reason
+        == "advert_content"
+    )
+    spam = "Buy now limited time offer for this tool, act now before the deal ends today."
+    assert (
+        filter_signal(spam, filters, lang="en", route="content").reason
+        == "promo_spam"
+    )
+
+
+def test_process_content_accepts_weak_commercial_as_e0_and_leaves_demand_unchanged(conn, clock, settings):
+    content = make_source(conn, clock, key="simon_willison_rss", kind="feed", route="content")
+    demand = make_source(conn, clock, key="jd_csv", kind="csv", route="demand")
+    noise = "The weather is lovely today and we enjoyed a long walk through the park with friends."
+    insert_hn_raw(conn, clock, content["id"], external_id="content-noise", body=noise, author="alice")
+    insert_hn_raw(conn, clock, demand["id"], external_id="demand-noise", body=noise, author="bob")
+    stats = run_process(conn, clock=clock, settings=settings, limit=10)
+    assert stats.accepted == 1
+    assert stats.rejected == 1
+    rows = {
+        row["source_key"]: dict(row)
+        for row in conn.execute(
+            """
+            SELECT s.source_key, p.filter_status, p.filter_reason, p.e_grade,
+                   p.e_grade_reason, p.filter_rule_version
+            FROM processing_results p
+            JOIN normalized_signals n ON n.id = p.signal_id
+            JOIN raw_signals r ON r.id = n.raw_id
+            JOIN sources s ON s.id = r.source_id
+            """
+        ).fetchall()
+    }
+    assert rows["simon_willison_rss"]["filter_status"] == "accepted"
+    assert rows["simon_willison_rss"]["filter_reason"] is None
+    assert rows["simon_willison_rss"]["e_grade"] == "E0"
+    assert rows["simon_willison_rss"]["e_grade_reason"] == "content_route_no_commercial_gate"
+    assert rows["simon_willison_rss"]["filter_rule_version"] == "filters-v9"
+    assert rows["jd_csv"]["filter_status"] == "rejected"
+    assert rows["jd_csv"]["filter_reason"] == "weak_commercial_signal"
+
+
 def test_filter_tag_gate_threshold_combo_and_source_overrides():
     rules = load_all_rules("rules")
     filters = rules["filters"]
-    assert filters.version == "filters-v8"
+    assert filters.version == "filters-v9"
     body = "A sufficiently long commercial signal body for deterministic filter gate tests."
 
     weak = filter_signal(body, filters, lang="en", tags=_gate_tags("alternative_signal"), source_key="jd_csv")
@@ -287,7 +360,7 @@ def test_classification_and_process_idempotency(conn, clock, settings):
     stats = run_process(conn, clock=clock, settings=settings, limit=10)
     assert stats.accepted == 1
     row = rules_repo.list_processing(conn)[0]
-    assert row["filter_rule_version"] == "filters-v8"
+    assert row["filter_rule_version"] == "filters-v9"
     assert row["tag_rule_version"] == "tags-v6"
     assert row["classification_version"] == "cls-v1"
     assert len(rules_repo.get_tags(conn, row["id"])) == 10

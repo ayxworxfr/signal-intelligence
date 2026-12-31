@@ -12,6 +12,7 @@ class FilterResult:
     status: str
     reason: str | None = None
     rule_id: str | None = None
+    commercial_gate_bypassed: bool = False
 
 
 def _combo_satisfied(values: dict[str, str], tag: str, combos: dict) -> bool:
@@ -33,9 +34,22 @@ def filter_signal(
     lang: str | None = None,
     tags: list[dict] | None = None,
     source_key: str | None = None,
+    route: str = "demand",
 ) -> FilterResult:
     body = (text or "").strip()
     source = str(source_key or "").strip()
+    is_content = str(route or "demand").strip().lower() == "content"
+
+    def weak_commercial() -> FilterResult:
+        if is_content:
+            # Content/explainer sources are curated by safety and quality only;
+            # a weak commercial profile is accepted as E0 rather than dropped.
+            return FilterResult(status="accepted", commercial_gate_bypassed=True)
+        return FilterResult(
+            status="rejected",
+            reason="weak_commercial_signal",
+            rule_id="weak_commercial_signal",
+        )
     raw_tag_gate = ruleset.meta.get("tag_gate")
     tag_gate = raw_tag_gate if isinstance(raw_tag_gate, dict) else {}
     source_overrides = (
@@ -95,11 +109,7 @@ def filter_signal(
     except (TypeError, ValueError):
         min_true_tags = 1
     if required_all and any(values.get(tag) != "true" for tag in required_all):
-        return FilterResult(
-            status="rejected",
-            reason="weak_commercial_signal",
-            rule_id="weak_commercial_signal",
-        )
+        return weak_commercial()
     if min_true_tags <= 0:
         return FilterResult(status="accepted")
     combos = tag_gate.get("require_combo") if isinstance(tag_gate.get("require_combo"), dict) else {}
@@ -113,9 +123,5 @@ def filter_signal(
             continue
         true_count += 1
     if true_count < min_true_tags:
-        return FilterResult(
-            status="rejected",
-            reason="weak_commercial_signal",
-            rule_id="weak_commercial_signal",
-        )
+        return weak_commercial()
     return FilterResult(status="accepted")

@@ -100,8 +100,9 @@ sources
 ## 规则与 E 等级
 
 - 标签、过滤、分类和快速通道的配置都在 `rules/`，版本号写在 YAML 顶部。
-- 当前版本：`tags-v6`、`filters-v8`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
+- 当前版本：`tags-v6`、`filters-v9`、`cls-v1`、`routing-v1`。修改规则必须同步提升对应版本号，并更新测试中的版本断言；规则版本参与 `processing_results` 唯一键，升级后旧信号会被重新处理并新增一行结果。
 - `filters.yaml` 默认要求至少 2 个有效标签；`pain_signal` 必须搭配买家/花费/购买/重复/变通等标签；`hn` 和 `stackexchange` 的 `tag_gate` 为 0。
+- 过滤边界按来源 `route` 区分：`demand` 源完整保留 `weak_commercial_signal` 商业强度门槛，语义不变；`content` 源不套商业强度过滤，只保留安全/质量类拦截（空正文、过短、纯噪声、标题合集/广告、纯链接、垃圾推广）与精确去重，被 `weak_commercial_signal` 拦下的内容信号按 `accepted` + `E0` 入库（`e_grade_reason=content_route_no_commercial_gate`）。
 - `filters.yaml` 的 `source_overrides` 支持按来源覆盖 `min_true_tags`、`min_body_length`、`require_all` 以及 `require_combo_override`。当前 `kr36_rss` 按资讯源处理（命中任意 1 个有效商业标签即可），但默认关闭；`appstore_cn` 为商家侧评论，最短 15 字、1 个有效标签即可放行，并放宽 `pain_signal` 的 combo 限制。`cebpub` 未接入，不要保留死配置。
 - 规则可用 `exclude` 正则做同句排除：匹配命中后若所在句子也命中 `exclude`，该规则不生效并继续尝试后续规则/匹配。`budget_*` 规则用它在出现融资/轮次/估值等词时跳过，避免融资新闻被判为预算证据。
 - 过滤规则支持 `field: title` 按标题匹配；当前 `digest_article` 与 `advert_content` 分别拦截合集/早报和招募/大会类内容，并记录独立 reason。

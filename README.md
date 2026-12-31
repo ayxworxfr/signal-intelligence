@@ -243,6 +243,7 @@ data/reports/report_weekly-YYYYMMDD.md
 - `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`：内容模式 RSS 资讯源（启用）
 - `saastr_rss`（403 封禁）、`kr36_rss`（feed 缺 pubDate）：内容模式 RSS 资讯源（默认关闭）
 - 每个来源通过 `sources.route`（`demand`/`content`）标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。
+- `route=content` 来源不走商业强度过滤（`weak_commercial_signal` 只作用于 `demand` 源）；content 仍保留空正文/过短/纯噪声/标题广告/纯链接/垃圾推广等安全质量拦截与精确去重，被商业门槛挡下的 content 信号按 `accepted` + `E0` 入库。
 - content 来源的 `sources.content_daily_job_limit` 是单源每日突发上限：`simon_willison_rss` 10、`latent_space_rss` 8、`pragmatic_engineer_rss` 8、`woshipm_rss` 5、`lenny_rss` 4，合计大于全局 `SIE_CONTENT_DAILY_JOB_LIMIT=15`，留出余量。build 选包按来源轮转（每轮每源最多 1 条），单源上限仍是硬顶，因此单个源爆发不会按优先级挤占其他源；Simon 可在其他源空闲时吃余量，Latent 长文每轮都有固定轮次。正文超过 12000 字符时 Prompt 只保留前 12000 字符，避免长文触发 30k 输入预算阻塞队列。
 - 首次接入某个 content 源留下存量时，可一次性清库存：临时调高全局与单源上限，执行 `sie build` 和 `sie analyze`，再用 `sie source update --file config/sources.yaml` 恢复每日上限；常规日更按每日预算轮转消化。`sie source list` 会展示 route 与单源上限。
 

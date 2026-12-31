@@ -1,4 +1,4 @@
-version: filters-v8
+version: filters-v9
 min_body_length: 10
 min_body_length_by_lang:
   en: 60

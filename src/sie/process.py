@@ -74,7 +74,7 @@ def run_process(
     )
     rows = conn.execute(
         """
-        SELECT n.id, n.title, n.body, n.lang, s.source_key
+        SELECT n.id, n.title, n.body, n.lang, s.source_key, s.route AS source_route
         FROM normalized_signals n
         JOIN raw_signals r ON r.id = n.raw_id
         JOIN sources s ON s.id = r.source_id
@@ -88,16 +88,25 @@ def run_process(
         body = str(row["body"] or "")
         lang = str(row["lang"] or "und")
         source_key = str(row["source_key"] or "")
+        route = str(row["source_route"] or "demand")
         tags = evaluate_tags(body, lang, tags_rules)
         filter_result = filter_signal(
-            body, filters, title=title, lang=lang, tags=tags, source_key=source_key
+            body, filters, title=title, lang=lang, tags=tags, source_key=source_key, route=route
         )
         categories = classify_signal(body, lang, classification)
         egrade = derive_egrade(tags)
+        if filter_result.commercial_gate_bypassed:
+            e_grade = "E0"
+            e_grade_reason = "content_route_no_commercial_gate"
+            needs_review = False
+        else:
+            e_grade = egrade.e_grade
+            e_grade_reason = egrade.e_grade_reason
+            needs_review = egrade.needs_review
         if filter_result.status == "rejected":
             status = "rejected"
             reason = filter_result.reason or filter_result.rule_id
-        elif egrade.needs_review:
+        elif needs_review:
             status = "needs_review"
             unknown = ", ".join(egrade.unknown_tags)
             reason = f"unknown tag(s): {unknown}"
@@ -119,8 +128,8 @@ def run_process(
             filter_status=status,
             filter_reason=reason,
             categories=categories,
-            e_grade=egrade.e_grade,
-            e_grade_reason=egrade.e_grade_reason,
+            e_grade=e_grade,
+            e_grade_reason=e_grade_reason,
             filter_rule_version=filters.version,
             tag_rule_version=tags_rules.version,
             classification_version=classification.version,
