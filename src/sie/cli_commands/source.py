@@ -78,10 +78,12 @@ def handle_source(args, settings, clock: Clock) -> int:
                 "source_key": key,
                 "display_name": getattr(args, "name", None) or key,
                 "kind": getattr(args, "kind", None),
+                "route": getattr(args, "route", None),
                 "schedule": schedule,
                 "enabled": not getattr(args, "disabled", False),
                 "quota_limit": getattr(args, "quota_limit", None),
                 "quota_window_sec": getattr(args, "quota_window_sec", None),
+                "content_daily_job_limit": getattr(args, "content_daily_job_limit", None),
                 "terms_url": getattr(args, "terms_url", None),
                 "verified_at": getattr(args, "verified_at", None),
                 "allows_automation": getattr(args, "allows_automation", False),
@@ -139,8 +141,10 @@ def handle_source(args, settings, clock: Clock) -> int:
             for attr, field in (
                 ("name", "display_name"),
                 ("kind", "kind"),
+                ("route", "route"),
                 ("quota_limit", "quota_limit"),
                 ("quota_window_sec", "quota_window_sec"),
+                ("content_daily_job_limit", "content_daily_job_limit"),
                 ("terms_url", "terms_url"),
                 ("verified_at", "verified_at"),
             ):

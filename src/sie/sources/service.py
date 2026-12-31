@@ -44,7 +44,7 @@ def resolve_adapter(source: dict[str, Any]) -> Any:
         return AppStoreAdapter()
     if source_key == "github" or source_key.startswith("github_"):
         return GitHubAdapter()
-    if kind == "rss" or source_key.endswith("_rss"):
+    if source_key.endswith("_rss"):
         return RssAdapter()
     if kind == "csv" or source_key == "jd_csv":
         raise AdapterUnavailable(
@@ -105,26 +105,22 @@ def _validate_source_input(data: dict[str, Any], *, existing_keys: set[str] | No
             raise ConfigError("quota_window_sec must be an integer") from exc
         if quota_window_sec <= 0:
             raise ConfigError("quota_window_sec must be positive")
+    route = str(data.get("route") or "demand").strip().lower()
+    if route not in {"demand", "content"}:
+        raise ConfigError("source route must be demand or content")
+    content_limit_raw = data.get("content_daily_job_limit")
+    content_daily_job_limit: int | None = None
+    if content_limit_raw is not None:
+        try:
+            content_daily_job_limit = int(content_limit_raw)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError("content_daily_job_limit must be an integer") from exc
+        if content_daily_job_limit < 0:
+            raise ConfigError("content_daily_job_limit must be >= 0")
     config = data.get("config") or {}
     if not isinstance(config, dict):
         raise ConfigError("source config must be a mapping")
     config = dict(config)
-    route_raw = data.get("route") if data.get("route") is not None else config.get("route")
-    route: str | None = None
-    if route_raw is not None:
-        route = str(route_raw).strip().lower()
-        if route not in {"demand", "content"}:
-            raise ConfigError("source route must be demand or content")
-        # Persisted inside config_json: no schema migration / new column required.
-        config["route"] = route
-    if config.get("content_daily_job_limit") is not None:
-        try:
-            content_limit = int(config["content_daily_job_limit"])
-        except (TypeError, ValueError) as exc:
-            raise ConfigError("content_daily_job_limit must be an integer") from exc
-        if content_limit < 0:
-            raise ConfigError("content_daily_job_limit must be >= 0")
-        config["content_daily_job_limit"] = content_limit
     return {
         "source_key": key,
         "display_name": display_name,
@@ -135,6 +131,7 @@ def _validate_source_input(data: dict[str, Any], *, existing_keys: set[str] | No
         "schedule_json": json.dumps(schedule, ensure_ascii=False, sort_keys=True),
         "quota_limit": quota_limit,
         "quota_window_sec": quota_window_sec,
+        "content_daily_job_limit": content_daily_job_limit,
         "terms_url": terms_url,
         "allows_automation": bool(data.get("allows_automation", False)),
         "allows_llm": bool(data.get("allows_llm", False)),
@@ -220,10 +217,12 @@ def _merged_source_data(existing: dict[str, Any], changes: dict[str, Any]) -> di
         "source_key": existing["source_key"],
         "display_name": existing.get("display_name") or existing["source_key"],
         "kind": existing.get("kind"),
+        "route": existing.get("route") or "demand",
         "enabled": bool(existing.get("enabled")),
         "schedule": existing.get("schedule", existing.get("schedule_json")),
         "quota_limit": existing.get("quota_limit"),
         "quota_window_sec": existing.get("quota_window_sec"),
+        "content_daily_job_limit": existing.get("content_daily_job_limit"),
         "terms_url": existing.get("terms_url"),
         "allows_automation": bool(existing.get("allows_automation")),
         "allows_llm": bool(existing.get("allows_llm")),
@@ -233,21 +232,17 @@ def _merged_source_data(existing: dict[str, Any], changes: dict[str, Any]) -> di
     for field in (
         "display_name",
         "kind",
+        "route",
         "schedule",
         "quota_limit",
         "quota_window_sec",
+        "content_daily_job_limit",
         "terms_url",
         "verified_at",
         "config",
     ):
         if field in changes and changes[field] is not None:
             merged[field] = changes[field]
-    if "route" in changes and changes["route"] is not None:
-        merged["route"] = changes["route"]
-    existing_config = existing.get("config") if isinstance(existing.get("config"), dict) else {}
-    merged_config = merged.get("config") if isinstance(merged.get("config"), dict) else {}
-    if "route" not in changes and merged_config.get("route") is None and existing_config.get("route") is not None:
-        merged["config"] = {**merged_config, "route": existing_config["route"]}
     for field in ("allows_automation", "allows_llm"):
         if field in changes and changes[field] is not None:
             merged[field] = bool(changes[field])

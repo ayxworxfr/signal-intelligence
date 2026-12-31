@@ -4,10 +4,13 @@ import json
 import re
 import time
 
+import pytest
+
 from conftest import insert_hn_raw, make_source, valid_model_output
 from sie.analysis.prompt import load_template, template_path
 from sie.analysis.runner import LeaseHeartbeat, claim_job, run_analysis_queue
 from sie.bundling import build_bundles
+from sie.errors import ConfigError
 from sie.gateway.client import GatewayResult
 from sie.process import run_process
 from sie.repositories import analyses as analyses_repo
@@ -67,25 +70,23 @@ def test_runner_verified_path_writes_analysis_evidence_and_opportunity(conn, clo
     assert opp["status"] == "candidate" and opp["v_grade"] == "V0"
 
 
-def test_runner_uses_job_prompt_version_and_v2_is_concise(conn, clock, settings):
+def test_runner_uses_v2_prompt_and_missing_template_is_an_error(conn, clock, settings):
     settings.prompt_version = "v2"
     job, signal_id = prepare_one_job(conn, clock, settings)
     assert job["prompt_version"] == "v2"
     v2 = load_template(settings, "v2")
     assert template_path(settings).name == "analysis_v2.txt"
-    assert template_path(settings, "v1").name == "analysis_v1.txt"
     assert "Output budget" in v2
     assert "never exceed 2500 tokens" in v2
     assert "{{task_type}}" in v2 and "{{bundle_json}}" in v2 and "{{previous_analysis}}" in v2
+    with pytest.raises(ConfigError):
+        load_template(settings, "missing")
 
-    # A job created with an older prompt version must keep using its own template.
-    conn.execute("UPDATE analysis_jobs SET prompt_version = 'v1' WHERE id = ?", (job["id"],))
-    conn.commit()
     gw = FakeGateway([valid_model_output(signal_id)])
     stats = run_analysis_queue(conn, settings=settings, clock=clock, limit=5, gateway=gw)
     assert stats.succeeded == 1
     prompt_text = gw.calls[0]["messages"][1]["content"]
-    assert "Output budget" not in prompt_text
+    assert "Output budget" in prompt_text
     assert "Task type: full" in prompt_text
 
 
@@ -380,11 +381,8 @@ def test_runner_enforces_per_source_content_daily_job_limit_at_claim_time(conn, 
     build_bundles(conn, clock=clock, settings=settings)
     assert len(jobs_repo.list_jobs(conn)) == 3
 
-    config = conn.execute("SELECT config_json FROM sources WHERE source_key = 'huxiu_rss'").fetchone()[0]
-    updated_config = {**json.loads(config), "content_daily_job_limit": 1}
     conn.execute(
-        "UPDATE sources SET config_json = ? WHERE source_key = 'huxiu_rss'",
-        (json.dumps(updated_config),),
+        "UPDATE sources SET content_daily_job_limit = 1 WHERE source_key = 'huxiu_rss'"
     )
     conn.commit()
 

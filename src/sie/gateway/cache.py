@@ -34,8 +34,3 @@ def build_cache_key(
     schema_version: str,
 ) -> tuple[str, str, str, str, str]:
     return (input_hash, prompt_version, model_name, task_type, schema_version)
-
-
-# Compatibility aliases.
-find_cache = lookup_cache
-get_cached_analysis = lookup_cache

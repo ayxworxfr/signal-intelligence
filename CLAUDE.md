@@ -87,8 +87,8 @@ sources
 
 ## 数据库与不变量
 
-- 迁移文件在 `migrations/001_schema_core.sql` 到 `004_worker_schedule_and_reports.sql`，共 17 张业务表加内部调度表 `worker_tasks`。
-- **不要修改已经应用的 migration 文件**：`schema_migrations` 会校验 checksum；需要结构变更时新增后续 migration，并同步测试 `tests/unit/test_db_invariants.py`、`tests/unit/test_migrations.py`。
+- 当前开发基线只有一份 `migrations/001_schema_core.sql`，包含 17 张业务表、内部调度表 `worker_tasks` 及初始调度配置。需要结构变更时直接更新该基线（开发阶段）并同步测试 `tests/unit/test_db_invariants.py`、`tests/unit/test_migrations.py`；不要保留历史数据兼容分支。
+- `sources.route`（`demand`/`content`，默认 `demand`）与 `sources.content_daily_job_limit` 是正式列，不要再塞进 `config_json`。`signal_bundles.status` 与 `analysis_jobs.status` 的 CHECK 约束原生支持 `backlog`。
 - 当前 schema 的硬约束：
   - `sources.kind` 只能是 `api`、`feed`、`csv`。RSS 来源使用 `kind: feed`（或 `source_key` 以 `_rss` 结尾），不要凭空写 `html`/`rss` 而不加迁移。
   - `signal_tags.tag` 被 CHECK 限制为 10 个标签：`pain_signal`、`spending_signal`、`purchase_intent`、`supplier_seeking`、`budget_evidence`、`workaround_signal`、`recurring_signal`、`buyer_identifiable`、`urgency_signal`、`alternative_signal`。新关键词规则必须落到现有标签上，不能直接发明新标签。
@@ -111,7 +111,7 @@ sources
 
 ## 来源与数据集隔离
 
-- 来源定义在 `config/sources.yaml`。当前启用：`hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，以及机会模式 RSS 源 `nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`；`saastr_rss`（Cloudflare 403）、`kr36_rss`（feed 缺 pubDate）与 `github`（需 `GITHUB_TOKEN`）默认关闭。每个来源带 `route: demand|content`，存于 `config_json`（不新增列/迁移）；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
+- 来源定义在 `config/sources.yaml`。当前启用：需求源 `hn`、`stackexchange`、`appstore_cn`（中国区商家侧 1–3 星评论）、`jd_csv`，内容源 `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`；`saastr_rss`、`kr36_rss` 与 `github` 默认关闭。来源的 `route: demand|content` 存于 `sources.route` 列；纯 content 包不创建机会，分析标记 `review_reason='explainer'`，并随日报写入 `report_explainer-YYYYMMDD.md`。
 - 新增来源适配器时实现 `fetch(ctx) -> FetchResult` 和 `probe(ctx)`，必须使用 `ctx.http`（走统一预算和 deadline），用 `ctx.limit` 截断候选，捕获 `RequestLimitError`/`DeadlineExceeded`/`AdapterError` 并设置 `partial_reason`。然后在 `sources/service.py::resolve_adapter` 注册分支。
 - 适配器产生的 `RawCandidate.payload` 应能被 `normalize.py` 的通用字段（`external_id`、`title`、`body`、`source_url`、`published_at`、`metadata` 等）正确消费；`url` 用于原始追溯。
 - `sources.kind == 'csv'` 是人工来源，调度器会自动跳过，只能用 `sie import csv` 导入。启用来源必须有 `terms_url` 和 `verified_at`。
@@ -126,13 +126,13 @@ sources
 
 - 所有模型调用只经过 `src/sie/gateway/client.py::AiGateway`；不要在别处直接调用 DeepSeek。
 - 默认模型 `deepseek-chat`，`temperature=0`，要求 JSON。调用前查本地缓存：key 由 `input_hash + prompt_version + schema_version + model_name + task_type` 构成；命中缓存仍写 `ai_usage`（`cache_hit=1`，费用 0）。
-- 预算闸门（`gateway/budget.py`）：默认日调用上限 45、月费用上限 `$3`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。`build_bundles` 对 content 路由单条包另设每日上限 `SIE_CONTENT_DAILY_JOB_LIMIT`（默认 15，按 priority_key 取前 N），并支持在 `sources.config_json` 用可选的 `content_daily_job_limit` 设置单源每日上限（build 选包和 runner claim 两处同时生效；当前 `huxiu_rss` 为 6），避免大 RSS feed 一次灌满模型队列；模型返回 `finish_reason=length` 的截断输出不再重试。
+- 预算闸门（`gateway/budget.py`）：默认日调用上限 45、月费用上限 `$3`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。`build_bundles` 对 content 路由单条包另设每日上限 `SIE_CONTENT_DAILY_JOB_LIMIT`（默认 15，按 priority_key 取前 N），并支持在 `sources.content_daily_job_limit` 列设置单源每日上限（build 选包和 runner claim 两处同时生效），避免大 RSS feed 一次灌满模型队列；模型返回 `finish_reason=length` 的截断输出不再重试。
 - HTTP 429/5xx/网络超时重试最多 3 次（间隔 2/4/8 秒）；其余 4xx 不重试。失败请求也写 `ai_usage`。
-- 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 默认 `prompts/analysis_v2.txt`（v2 增加输出简洁预算与各字段长度/数量上限，避免单篇长文 JSON 超过 3000 token 被截断；旧任务按其 `prompt_version` 选择模板），输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
+- 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 默认 `prompts/analysis_v2.txt`（v2 增加输出简洁预算与各字段长度/数量上限，避免单篇长文 JSON 超过 3000 token 被截断；模板必须与任务 `prompt_version` 精确匹配，缺文件直接报错，不回退旧模板），输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
 - 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 经空白与标点归一化后是原文连续子串、长度 10–200、type 与 field_path 匹配、语言匹配等）。
 - 校验失败会按 `SIE_MAX_ATTEMPTS` 重试并退避；最终失败写 `needs_review`，不会写 `evidence_items`，也不会进入机会。content 路由单条包的校验失败不重试，首次失败直接落 `needs_review`，避免长文截断连续付费。
 - 只有 `review_status='verified'` 且 bundle 含 `route=demand` 成员的分析能通过 `opportunities/service.py` 创建/匹配机会；纯 content 包标记 explainer；人工验证事件才能推进 V 等级（quote/pilot/payment 必须带金额）。
-- 单条包规则：`route=content` 的信号不受 E 等级限制，单条即可出包（参与簇聚合时仍按原簇逻辑优先聚合）；`route=demand` 保持 E3 直接可出单条包、E2 必须命中 `purchase_intent`/`spending_signal`/`budget_evidence`/`supplier_seeking` 之一；其余信号进入簇聚合或等待。簇成员变化时，活跃旧簇只要与候选簇共享成员就会被 `superseded`；新增成员少于 3 个时新增 `incremental` 任务且 Prompt 的 Bundle 只包含新增成员（复用上一版 verified 分析作上下文），避免旧成员被反复付费分析；候选簇仅是单一旧簇子集时不重复建包。`claim_job()` 只领取 `signal_bundles.status='active'` 的任务，已 `superseded` 包的遗留 pending/failed/过期任务不会被取走分析（不修改历史任务状态）。`source_id → route` 在每次 `build_bundles` 中一次性从 `sources.config_json` 读取，缺省按 `demand` 处理。单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，低优先级包置 `backlog`，不进入 pending。
+- 单条包规则：`route=content` 的信号不受 E 等级限制，单条即可出包（参与簇聚合时仍按原簇逻辑优先聚合）；`route=demand` 保持 E3 直接可出单条包、E2 必须命中 `purchase_intent`/`spending_signal`/`budget_evidence`/`supplier_seeking` 之一；其余信号进入簇聚合或等待。簇成员变化时，活跃旧簇只要与候选簇共享成员就会被 `superseded`；新增成员少于 3 个时新增 `incremental` 任务且 Prompt 的 Bundle 只包含新增成员（复用上一版 verified 分析作上下文），避免旧成员被反复付费分析；候选簇仅是单一旧簇子集时不重复建包。`claim_job()` 只领取 `signal_bundles.status='active'` 的任务，已 `superseded` 包的遗留 pending/failed/过期任务不会被取走分析（不修改历史任务状态）。`source_id → route` 在每次 `build_bundles` 中一次性从 `sources.route` 列读取。单次 build 新建任务超过 `SIE_MAX_JOBS_PER_BUILD`（默认 120）时，低优先级包置 `backlog`，不进入 pending。
 - 不要在日志里输出原文正文、引用、prompt、token 或 API key；`logging.py` 会过滤敏感字段并做错误文本脱敏。
 
 ## Worker 与本地服务

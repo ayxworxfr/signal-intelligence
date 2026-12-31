@@ -188,7 +188,3 @@ def verify_quote(body: str, quote: str, signal_lang: str | None = None) -> tuple
     if signal_lang in {"en", "zh"} and detect_language(quote) != signal_lang:
         return False, "language_mismatch", offset
     return True, None, offset
-
-
-# Compatibility aliases.
-verify_evidence = verify_output

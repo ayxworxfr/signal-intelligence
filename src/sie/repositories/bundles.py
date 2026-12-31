@@ -29,7 +29,7 @@ def is_content_only_single_bundle(conn: sqlite3.Connection, bundle_id: int) -> b
                  JOIN raw_signals r ON r.id = n.raw_id
                  JOIN sources s ON s.id = r.source_id
                  WHERE bm.bundle_id = b.id
-                   AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+                   AND s.route <> 'content'
                ) AS has_non_content
         FROM signal_bundles b
         WHERE b.id = ?
@@ -145,28 +145,6 @@ def insert_bundle(
                 (bundle_id, signal_id),
             )
         return bundle_id
-
-
-def supersede_active_cluster(
-    conn: sqlite3.Connection, cluster_key: str, *, keep_bundle_id: int | None = None
-) -> None:
-    with transaction(conn):
-        if keep_bundle_id is None:
-            conn.execute(
-                """
-                UPDATE signal_bundles SET status = 'superseded'
-                WHERE cluster_key = ? AND status = 'active'
-                """,
-                (cluster_key,),
-            )
-        else:
-            conn.execute(
-                """
-                UPDATE signal_bundles SET status = 'superseded'
-                WHERE cluster_key = ? AND status = 'active' AND id != ?
-                """,
-                (cluster_key, keep_bundle_id),
-            )
 
 
 def list_bundles(conn: sqlite3.Connection, active_only: bool = False) -> list[dict[str, Any]]:

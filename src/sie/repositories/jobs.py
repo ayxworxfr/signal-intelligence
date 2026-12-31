@@ -34,7 +34,7 @@ UPDATE analysis_jobs
           JOIN raw_signals r ON r.id = n.raw_id
           JOIN sources s ON s.id = r.source_id
           WHERE bm.bundle_id = analysis_jobs.bundle_id
-            AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+            AND s.route <> 'content'
         )
       )
       AND (
@@ -46,7 +46,7 @@ UPDATE analysis_jobs
             JOIN raw_signals r ON r.id = n.raw_id
             JOIN sources s ON s.id = r.source_id
             WHERE bm.bundle_id = analysis_jobs.bundle_id
-              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') = 'content'
+              AND s.route = 'content'
               AND s.id IN (SELECT value FROM json_each(?))
           )
           AND NOT EXISTS (
@@ -55,7 +55,7 @@ UPDATE analysis_jobs
             JOIN raw_signals r ON r.id = n.raw_id
             JOIN sources s ON s.id = r.source_id
             WHERE bm.bundle_id = analysis_jobs.bundle_id
-              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+              AND s.route <> 'content'
           )
         )
       )
@@ -81,14 +81,14 @@ def content_jobs_started_by_source_between(
         JOIN raw_signals r ON r.id = n.raw_id
         JOIN sources s ON s.id = r.source_id
         WHERE j.started_at >= ? AND j.started_at < ?
-          AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') = 'content'
+          AND s.route = 'content'
           AND NOT EXISTS (
             SELECT 1 FROM bundle_members bm2
             JOIN normalized_signals n2 ON n2.id = bm2.signal_id
             JOIN raw_signals r2 ON r2.id = n2.raw_id
             JOIN sources s2 ON s2.id = r2.source_id
             WHERE bm2.bundle_id = j.bundle_id
-              AND COALESCE(json_extract(s2.config_json, '$.route'), 'demand') <> 'content'
+              AND s2.route <> 'content'
           )
         GROUP BY r.source_id
         """,
@@ -117,7 +117,7 @@ def content_jobs_started_between(
             JOIN raw_signals r ON r.id = n.raw_id
             JOIN sources s ON s.id = r.source_id
             WHERE bm.bundle_id = j.bundle_id
-              AND COALESCE(json_extract(s.config_json, '$.route'), 'demand') <> 'content'
+              AND s.route <> 'content'
           )
         """,
         (start_iso, end_iso),

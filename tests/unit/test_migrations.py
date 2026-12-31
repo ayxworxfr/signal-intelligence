@@ -14,15 +14,7 @@ from sie.migrations import apply_migrations, split_sql_statements
 def test_migrations_create_tables_views_triggers(tmp_path):
     db_path = tmp_path / "sie.db"
     report = apply_migrations(db_path)
-    assert report.applied == [
-        "001_schema_core.sql",
-        "002_schema_opportunity.sql",
-        "003_internal_scheduler.sql",
-        "004_worker_schedule_and_reports.sql",
-        "005_processing_results_dedupe.sql",
-        "006_excluded_signals.sql",
-        "007_opportunity_merge.sql",
-    ]
+    assert report.applied == ["001_schema_core.sql"]
     conn = connect(db_path)
     try:
         tables = {
@@ -52,10 +44,10 @@ def test_migrations_idempotent(tmp_path):
     apply_migrations(db_path)
     second = apply_migrations(db_path)
     assert second.applied == []
-    assert len(second.skipped) == 7
+    assert len(second.skipped) == 1
 
 
-def test_migration_004_schedules_pipeline_reports_and_is_idempotent(tmp_path):
+def test_migrations_seed_worker_schedules_and_are_idempotent(tmp_path):
     db_path = tmp_path / "sie.db"
     apply_migrations(db_path)
     conn = connect(db_path)
@@ -157,7 +149,7 @@ def test_migrations_resolve_directory_from_env_or_cwd(tmp_path, monkeypatch):
     assert env_report.applied == ["001_ok.sql"]
 
 
-def test_migration_007_supports_merged_status_and_parent_id(tmp_path):
+def test_schema_supports_merged_status_parent_id_and_excluded_signals(tmp_path):
     db_path = tmp_path / "sie.db"
     apply_migrations(db_path)
     conn = connect(db_path)

@@ -36,10 +36,11 @@ def filter_signal(
 ) -> FilterResult:
     body = (text or "").strip()
     source = str(source_key or "").strip()
-    tag_gate = ruleset.meta.get("tag_gate")
+    raw_tag_gate = ruleset.meta.get("tag_gate")
+    tag_gate = raw_tag_gate if isinstance(raw_tag_gate, dict) else {}
     source_overrides = (
         tag_gate.get("source_overrides")
-        if isinstance(tag_gate, dict) and isinstance(tag_gate.get("source_overrides"), dict)
+        if isinstance(tag_gate.get("source_overrides"), dict)
         else {}
     )
     source_override = source_overrides.get(source)
@@ -76,16 +77,6 @@ def filter_signal(
     if tags is None or not required_tags:
         return FilterResult(status="accepted")
     values = {str(row.get("tag")): str(row.get("value")) for row in tags}
-    if not isinstance(tag_gate, dict):
-        # Legacy rule sets without tag_gate keep the original any-true-tag gate.
-        known = [values.get(tag) for tag in required_tags if values.get(tag) in {"true", "false"}]
-        if known and not any(values.get(tag) == "true" for tag in required_tags):
-            return FilterResult(
-                status="rejected",
-                reason="no_commercial_signal",
-                rule_id="no_commercial_signal",
-            )
-        return FilterResult(status="accepted")
     overrides = tag_gate.get("overrides") if isinstance(tag_gate.get("overrides"), dict) else {}
     configured_min = overrides.get(source, tag_gate.get("default_min_true_tags", 1))
     required_all: list[str] = []
@@ -128,6 +119,3 @@ def filter_signal(
             rule_id="weak_commercial_signal",
         )
     return FilterResult(status="accepted")
-
-
-apply_filters = filter_signal

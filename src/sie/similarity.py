@@ -230,24 +230,3 @@ def find_similar_pairs(
                     category=category,
                 )
     return sorted(pairs.values(), key=lambda p: (p.from_signal_id, p.to_signal_id))
-
-
-def candidate_pairs(
-    signal_ids: list[int],
-    bodies: dict[int, str],
-    langs: dict[int, str],
-    **kwargs: Any,
-) -> list[tuple[int, int]]:
-    """Small compatibility helper for pure candidate tests."""
-    docs = [
-        {
-            "id": sid,
-            "body": bodies.get(sid, ""),
-            "lang": langs.get(sid, detect_language(bodies.get(sid, ""))),
-            "categories": ["all"],
-            "source_id": 1,
-            "published_at": None,
-        }
-        for sid in signal_ids
-    ]
-    return [(p.from_signal_id, p.to_signal_id) for p in find_similar_pairs(docs, **kwargs)]

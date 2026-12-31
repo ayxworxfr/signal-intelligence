@@ -16,10 +16,7 @@ from ..repositories import signals as signals_repo
 def template_path(settings: Any, prompt_version: str | None = None) -> Path:
     prompts_dir = Path(getattr(settings, "prompts_dir", "prompts"))
     version = prompt_version or getattr(settings, "prompt_version", "v2")
-    candidate = prompts_dir / f"analysis_{version}.txt"
-    if candidate.exists():
-        return candidate
-    return prompts_dir / "analysis_v1.txt"
+    return prompts_dir / f"analysis_{version}.txt"
 
 
 def load_template(settings: Any, prompt_version: str | None = None) -> str:

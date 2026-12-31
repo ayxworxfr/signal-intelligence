@@ -64,6 +64,7 @@ def make_source(
     config: dict | None = None,
     schedule: dict | None = None,
     route: str | None = None,
+    content_daily_job_limit: int | None = None,
 ):
     data = {
         "source_key": key,
@@ -81,6 +82,8 @@ def make_source(
     }
     if route is not None:
         data["route"] = route
+    if content_daily_job_limit is not None:
+        data["content_daily_job_limit"] = content_daily_job_limit
     return add_source(conn, clock, data=data)
 
 

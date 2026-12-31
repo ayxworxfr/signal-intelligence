@@ -9,7 +9,6 @@ from sie.repositories import rules as rules_repo
 from sie.repositories import signals as signals_repo
 from sie.rules.classify import classify_signal
 from sie.rules.egrade import derive_egrade
-from sie.rules.engine import RuleSet
 from sie.rules.filter import filter_signal
 from sie.rules.service import load_all_rules
 from sie.rules.tags import TAG_NAMES, evaluate_tags
@@ -148,22 +147,6 @@ def test_filter_tag_gate_threshold_combo_and_source_overrides():
     assert rejected.status == "rejected"
     assert rejected.reason == "weak_commercial_signal"
     assert "cebpub" not in filters.meta["tag_gate"]["source_overrides"]
-
-
-def test_filter_tag_gate_legacy_meta_falls_back_to_any_true_tag():
-    legacy = RuleSet(
-        version="legacy",
-        rules=[],
-        meta={"require_any_true_tag": ["pain_signal", "buyer_identifiable"]},
-    )
-    body = "A sufficiently long body for legacy filter gate compatibility."
-    zero = filter_signal(body, legacy, lang="en", tags=_gate_tags())
-    assert zero.status == "rejected"
-    assert zero.reason == "no_commercial_signal"
-    one = filter_signal(body, legacy, lang="en", tags=_gate_tags("pain_signal"))
-    assert one.status == "accepted"
-    unknown = [{"tag": name, "value": "unknown"} for name in ("pain_signal", "buyer_identifiable")]
-    assert filter_signal(body, legacy, lang="en", tags=unknown).status == "accepted"
 
 
 def test_english_and_chinese_tags_positive_and_negative():

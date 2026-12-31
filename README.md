@@ -240,8 +240,9 @@ data/reports/report_weekly-YYYYMMDD.md
 - `appstore_cn`：中国区 App Store 商家侧评论（启用，1–3 星差评）
 - `jd_csv`：人工导入招聘 JD CSV（启用，需使用 `sie import csv`）
 - `github`：GitHub Issues（默认关闭，需要 `GITHUB_TOKEN`）
-- `saastr_rss`、`nichepursuits_rss`、`lenny_rss`、`woshipm_rss`、`huxiu_rss`：机会模式 RSS 资讯源（`saastr_rss` 因 403 封禁默认关闭）
-- 每个来源通过 `route: demand|content` 标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。content 来源还可在 `sources.config_json` 配置可选的 `content_daily_job_limit` 单源每日上限（当前 `huxiu_rss` 为 6），在 build 和 claim 阶段同时生效。
+- `lenny_rss`、`woshipm_rss`、`latent_space_rss`、`simon_willison_rss`、`pragmatic_engineer_rss`：内容模式 RSS 资讯源（启用）
+- `saastr_rss`（403 封禁）、`kr36_rss`（feed 缺 pubDate）：内容模式 RSS 资讯源（默认关闭）
+- 每个来源通过 `sources.route`（`demand`/`content`）标记：纯 `content` 包只保存分析并标记为 explainer，不创建机会；含任一 `demand` 成员的包正常创建机会。explainer 摘要随 `report_daily` 写入 `reports/report_explainer-YYYYMMDD.md`，也可用 `sie report explainer` 查看。content 来源还可通过 `sources.content_daily_job_limit` 配置单源每日上限，在 build 和 claim 阶段同时生效。
 
 常用命令：
 
@@ -323,7 +324,7 @@ SIE_DATASET=test .venv/bin/sie report daily
 | `SIE_RULES_DIR` | `rules` | 规则目录 |
 | `SIE_CONFIG_DIR` | `config` | 来源配置目录 |
 | `SIE_PROMPTS_DIR` | `prompts` | Prompt 目录 |
-| `SIE_PROMPT_VERSION` | `v2` | Prompt 模板版本（当前默认 `analysis_v2.txt`） |
+| `SIE_PROMPT_VERSION` | `v2` | Prompt 模板版本，对应 `analysis_<version>.txt`，缺文件直接报错 |
 | `SIE_DISPLAY_TZ` | `Asia/Shanghai` | 展示和报告时区 |
 | `SIE_OPERATOR` | `owner` | 人工事件操作者标识 |
 | `DEEPSEEK_API_KEY` | 无 | AI Gateway 使用的模型密钥 |
@@ -351,7 +352,7 @@ SIE_DATASET=test .venv/bin/sie report daily
 config/        来源配置（sources.yaml）
 rules/         确定性规则：过滤、打标、分类、快速通道
 prompts/       模型分析 Prompt
-migrations/    数据库迁移 001–004
+migrations/    数据库迁移（当前开发基线 001_schema_core.sql）
 src/sie/       核心代码
 tests/         单元测试、集成测试、验收测试
 docs/          方案设计与实施计划

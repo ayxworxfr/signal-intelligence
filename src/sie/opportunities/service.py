@@ -163,7 +163,7 @@ def _bundle_source_routes(conn, bundle_id: int) -> set[str]:
     """Return the configured route (demand/content) for each source in a bundle."""
     rows = conn.execute(
         """
-        SELECT DISTINCT s.config_json
+        SELECT DISTINCT s.route
         FROM bundle_members bm
         JOIN normalized_signals n ON n.id = bm.signal_id
         JOIN raw_signals r ON r.id = n.raw_id
@@ -172,17 +172,7 @@ def _bundle_source_routes(conn, bundle_id: int) -> set[str]:
         """,
         (int(bundle_id),),
     ).fetchall()
-    routes: set[str] = set()
-    for row in rows:
-        try:
-            config = json.loads(row["config_json"] or "{}")
-        except (json.JSONDecodeError, TypeError):
-            config = {}
-        route = "demand"
-        if isinstance(config, dict) and config.get("route") is not None:
-            route = str(config.get("route")).strip().lower() or "demand"
-        routes.add(route)
-    return routes
+    return {str(row["route"] or "demand").strip().lower() or "demand" for row in rows}
 
 
 def match_analysis_to_opportunities(

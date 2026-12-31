@@ -540,7 +540,7 @@ def test_content_per_source_daily_limit_caps_huxiu_but_allows_other_sources(conn
         key="huxiu_rss",
         kind="feed",
         route="content",
-        config={"content_daily_job_limit": 1},
+        content_daily_job_limit=1,
     )
     woshipm = make_source(conn, clock, key="woshipm_rss", kind="feed", route="content")
     insert_hn_raw(

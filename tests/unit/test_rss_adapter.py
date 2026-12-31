@@ -149,13 +149,11 @@ def test_rss_invalid_xml_marks_run_failed(conn, clock, settings):
     assert sources_repo.list_raw_signals(conn) == []
 
 
-def test_resolve_adapter_supports_rss_keys_and_kind():
+def test_resolve_adapter_supports_rss_sources():
     rss = resolve_adapter(
         {"source_key": "kr36_rss", "kind": "feed", "config": {"url": "https://www.36kr.com/feed"}}
     )
     assert isinstance(rss, RssAdapter)
-    rss_by_kind = resolve_adapter({"source_key": "custom_feed", "kind": "rss", "config": {}})
-    assert isinstance(rss_by_kind, RssAdapter)
 
 
 def test_sources_yaml_defines_kr36_rss_feed():

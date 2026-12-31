@@ -179,13 +179,13 @@ def test_source_content_daily_job_limit_validation(conn, clock):
     with pytest.raises(ConfigError, match="content_daily_job_limit"):
         make_source(
             conn, clock, key="bad_content", kind="feed", route="content",
-            config={"content_daily_job_limit": -1},
+            content_daily_job_limit=-1,
         )
     source = make_source(
         conn, clock, key="capped_content", kind="feed", route="content",
-        config={"content_daily_job_limit": 6},
+        content_daily_job_limit=6,
     )
-    assert source["config"]["content_daily_job_limit"] == 6
+    assert source["content_daily_job_limit"] == 6
     assert source["route"] == "content"
 
 

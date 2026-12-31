@@ -21,32 +21,15 @@ def source_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
         data["config"] = json.loads(data.get("config_json") or "{}")
     except json.JSONDecodeError:
         data["config"] = {}
-    if isinstance(data["config"], dict) and data["config"].get("route") is not None:
-        data["route"] = data["config"]["route"]
     return data
 
 
 def content_daily_limits(conn: sqlite3.Connection) -> dict[int, int]:
-    """Return per-source daily content analysis limits from config_json."""
-    rows = conn.execute("SELECT id, config_json FROM sources").fetchall()
-    limits: dict[int, int] = {}
-    for row in rows:
-        try:
-            config = json.loads(row["config_json"] or "{}")
-        except (TypeError, json.JSONDecodeError):
-            continue
-        if not isinstance(config, dict):
-            continue
-        raw = config.get("content_daily_job_limit")
-        if raw is None:
-            continue
-        try:
-            limit = int(raw)
-        except (TypeError, ValueError):
-            continue
-        if limit >= 0:
-            limits[int(row["id"])] = limit
-    return limits
+    """Return per-source daily content analysis limits."""
+    rows = conn.execute(
+        "SELECT id, content_daily_job_limit FROM sources WHERE content_daily_job_limit IS NOT NULL"
+    ).fetchall()
+    return {int(row["id"]): int(row["content_daily_job_limit"]) for row in rows}
 
 
 def list_sources(conn: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -69,22 +52,24 @@ def insert_source(conn: sqlite3.Connection, data: dict[str, Any]) -> int:
         cur = conn.execute(
             """
             INSERT INTO sources (
-              source_key, display_name, kind, enabled, schedule_json, next_run_at,
-              last_run_at, quota_limit, quota_window_sec, terms_url,
+              source_key, display_name, kind, route, enabled, schedule_json, next_run_at,
+              last_run_at, quota_limit, quota_window_sec, content_daily_job_limit, terms_url,
               allows_automation, allows_llm, verified_at, config_json,
               create_time, update_time
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["source_key"],
                 data["display_name"],
                 data["kind"],
+                data.get("route") or "demand",
                 1 if data.get("enabled", True) else 0,
                 data["schedule_json"],
                 data.get("next_run_at"),
                 data.get("last_run_at"),
                 data.get("quota_limit"),
                 data.get("quota_window_sec"),
+                data.get("content_daily_job_limit"),
                 data.get("terms_url"),
                 1 if data.get("allows_automation") else 0,
                 1 if data.get("allows_llm") else 0,
@@ -117,17 +102,20 @@ def update_source(
         cur = conn.execute(
             """
             UPDATE sources
-            SET display_name = ?, kind = ?, schedule_json = ?, quota_limit = ?,
-                quota_window_sec = ?, terms_url = ?, allows_automation = ?,
-                allows_llm = ?, verified_at = ?, config_json = ?, update_time = ?
+            SET display_name = ?, kind = ?, route = ?, schedule_json = ?, quota_limit = ?,
+                quota_window_sec = ?, content_daily_job_limit = ?, terms_url = ?,
+                allows_automation = ?, allows_llm = ?, verified_at = ?, config_json = ?,
+                update_time = ?
             WHERE source_key = ?
             """,
             (
                 data["display_name"],
                 data["kind"],
+                data.get("route") or "demand",
                 data["schedule_json"],
                 data.get("quota_limit"),
                 data.get("quota_window_sec"),
+                data.get("content_daily_job_limit"),
                 data.get("terms_url"),
                 1 if data.get("allows_automation") else 0,
                 1 if data.get("allows_llm") else 0,

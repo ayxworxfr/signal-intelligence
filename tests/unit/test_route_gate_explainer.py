@@ -155,7 +155,7 @@ def test_mixed_content_and_demand_bundle_creates_opportunity(conn, clock, settin
 def test_source_route_validation_and_config_yaml_routes(conn, clock):
     source = make_source(conn, clock, key="route_src", kind="feed", route="content")
     assert source["route"] == "content"
-    assert source["config"]["route"] == "content"
+    assert "route" not in source["config"]
     with pytest.raises(ConfigError):
         make_source(conn, clock, key="bad_route_src", kind="feed", route="news")
 

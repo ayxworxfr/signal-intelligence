@@ -138,20 +138,9 @@ def _has_commercial_tag(record: dict[str, Any]) -> bool:
 
 
 def _source_route_map(conn) -> dict[int, str]:
-    """Load source_id -> route once; missing/invalid route defaults to demand."""
-    routes: dict[int, str] = {}
-    for row in conn.execute("SELECT id, config_json FROM sources").fetchall():
-        route = "demand"
-        try:
-            config = json.loads(row["config_json"] or "{}")
-        except (TypeError, ValueError):
-            config = {}
-        if isinstance(config, dict):
-            raw = config.get("route")
-            if isinstance(raw, str) and raw.strip().lower() == "content":
-                route = "content"
-        routes[int(row["id"])] = route
-    return routes
+    """Load source_id -> route once."""
+    rows = conn.execute("SELECT id, route FROM sources").fetchall()
+    return {int(row["id"]): str(row["route"] or "demand") for row in rows}
 
 
 def _content_single_jobs_by_source_between(
@@ -262,37 +251,28 @@ def _create_bundle_and_job(
 
 
 def _mark_backlog(conn, *, job_ids: list[int], bundle_ids: list[int], limit: int) -> None:
-    """Move excess bundles and their jobs out of pending.
-
-    Migrations 001-004 constrain both status columns to legacy values, while the
-    budget guard exposes ``backlog`` without introducing a schema migration.
-    """
+    """Move excess bundles and their jobs out of pending."""
     if not job_ids and not bundle_ids:
         return
-    previous = int(conn.execute("PRAGMA ignore_check_constraints").fetchone()[0])
-    conn.execute("PRAGMA ignore_check_constraints = ON")
-    try:
-        with transaction(conn):
-            for start in range(0, len(job_ids), 500):
-                chunk = job_ids[start : start + 500]
-                placeholders = ",".join("?" for _ in chunk)
-                conn.execute(
-                    f"""
-                    UPDATE analysis_jobs
-                    SET status = 'backlog', last_error = ?
-                    WHERE id IN ({placeholders})
-                    """,
-                    (f"backlogged: max_jobs_per_build={limit}", *chunk),
-                )
-            for start in range(0, len(bundle_ids), 500):
-                chunk = bundle_ids[start : start + 500]
-                placeholders = ",".join("?" for _ in chunk)
-                conn.execute(
-                    f"UPDATE signal_bundles SET status = 'backlog' WHERE id IN ({placeholders})",
-                    tuple(chunk),
-                )
-    finally:
-        conn.execute(f"PRAGMA ignore_check_constraints = {'ON' if previous else 'OFF'}")
+    with transaction(conn):
+        for start in range(0, len(job_ids), 500):
+            chunk = job_ids[start : start + 500]
+            placeholders = ",".join("?" for _ in chunk)
+            conn.execute(
+                f"""
+                UPDATE analysis_jobs
+                SET status = 'backlog', last_error = ?
+                WHERE id IN ({placeholders})
+                """,
+                (f"backlogged: max_jobs_per_build={limit}", *chunk),
+            )
+        for start in range(0, len(bundle_ids), 500):
+            chunk = bundle_ids[start : start + 500]
+            placeholders = ",".join("?" for _ in chunk)
+            conn.execute(
+                f"UPDATE signal_bundles SET status = 'backlog' WHERE id IN ({placeholders})",
+                tuple(chunk),
+            )
 
 
 def _enforce_job_budget(
