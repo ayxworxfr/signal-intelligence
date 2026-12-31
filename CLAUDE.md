@@ -128,7 +128,7 @@ sources
 - 默认模型 `deepseek-chat`，`temperature=0`，要求 JSON。调用前查本地缓存：key 由 `input_hash + prompt_version + schema_version + model_name + task_type` 构成；命中缓存仍写 `ai_usage`（`cache_hit=1`，费用 0）。
 - 预算闸门（`gateway/budget.py`）：默认日调用上限 45、月费用上限 `$3`、单次输入估算上限 30k token；按 `SIE_DISPLAY_TZ` 计算日/月窗口。预算不足时任务退回 pending 并停止当轮消费，不换模型。`build_bundles` 对 content 路由单条包另设每日上限 `SIE_CONTENT_DAILY_JOB_LIMIT`（默认 15，按 priority_key 取前 N），避免大 RSS feed 一次灌满模型队列；模型返回 `finish_reason=length` 的截断输出不再重试。
 - HTTP 429/5xx/网络超时重试最多 3 次（间隔 2/4/8 秒）；其余 4xx 不重试。失败请求也写 `ai_usage`。
-- 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 在 `prompts/analysis_v1.txt`，输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
+- 分析输入是 `build_bundle_payload()` 生成的 bundle JSON；Prompt 默认 `prompts/analysis_v2.txt`（v2 增加输出简洁预算与各字段长度/数量上限，避免单篇长文 JSON 超过 3000 token 被截断；旧任务按其 `prompt_version` 选择模板），输出必须满足 `analysis/schema.py` 的 `AnalysisOutput`。
 - 结果必须通过三层检查：硬规则（无禁止字段、推断中无金额、作者不足不能 high confidence）、pydantic schema、六项证据回验（signal 属于 bundle、quote 经空白与标点归一化后是原文连续子串、长度 10–200、type 与 field_path 匹配、语言匹配等）。
 - 校验失败会按 `SIE_MAX_ATTEMPTS` 重试并退避；最终失败写 `needs_review`，不会写 `evidence_items`，也不会进入机会。
 - 只有 `review_status='verified'` 且 bundle 含 `route=demand` 成员的分析能通过 `opportunities/service.py` 创建/匹配机会；纯 content 包标记 explainer；人工验证事件才能推进 V 等级（quote/pilot/payment 必须带金额）。

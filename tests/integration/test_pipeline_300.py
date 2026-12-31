@@ -44,6 +44,7 @@ def _settings(tmp_path: Path):
             "SIE_CONFIG_DIR": str(ROOT / "config"),
             "SIE_RULES_DIR": str(ROOT / "rules"),
             "SIE_PROMPTS_DIR": str(ROOT / "prompts"),
+            "SIE_PROMPT_VERSION": "v2",
             "DEEPSEEK_API_KEY": "sk-test-fixture",
             "SIE_MODEL_BASE_URL": "https://mock.local",
             "SIE_DAILY_CALL_LIMIT": "1000",

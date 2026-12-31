@@ -114,7 +114,7 @@ class Settings:
     deepseek_api_key: str | None = field(default=None, repr=False)
     model_name: str = "deepseek-chat"
     model_base_url: str = "https://api.deepseek.com"
-    prompt_version: str = "v1"
+    prompt_version: str = "v2"
     schema_version: str = "v1"
     input_price_per_mtok: float = 0.30
     output_price_per_mtok: float = 1.20
@@ -240,7 +240,7 @@ def load_settings(
         deepseek_api_key=_env(merged, "DEEPSEEK_API_KEY"),
         model_name=model_name,
         model_base_url=model_base_url,
-        prompt_version=_env(merged, "SIE_PROMPT_VERSION", "v1") or "v1",
+        prompt_version=_env(merged, "SIE_PROMPT_VERSION", "v2") or "v2",
         schema_version=_env(merged, "SIE_SCHEMA_VERSION", "v1") or "v1",
         input_price_per_mtok=_float_env(merged, "SIE_INPUT_PRICE_PER_MTOK", 0.30, 0.0),
         output_price_per_mtok=_float_env(merged, "SIE_OUTPUT_PRICE_PER_MTOK", 1.20, 0.0),

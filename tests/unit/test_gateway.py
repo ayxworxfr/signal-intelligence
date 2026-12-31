@@ -195,7 +195,7 @@ def test_cache_hit_skips_http_and_records_zero_cost(conn, clock, settings):
         return httpx.Response(500)
 
     gw = _gateway(conn, clock, settings, handler)
-    result = gw.complete_json(job_id=None, task_type="full", input_hash="h-cache", prompt_text="x")
+    result = gw.complete_json(job_id=None, task_type="full", input_hash="h-cache", prompt_text="x", prompt_version="v1")
     assert result.ok and result.cached
     assert json.loads(result.content) == {"cached": True}
     assert called["n"] == 0

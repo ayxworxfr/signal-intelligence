@@ -32,6 +32,7 @@ def settings(tmp_path: Path):
             "SIE_CONFIG_DIR": str(REPO_ROOT / "config"),
             "SIE_RULES_DIR": str(REPO_ROOT / "rules"),
             "SIE_PROMPTS_DIR": str(REPO_ROOT / "prompts"),
+            "SIE_PROMPT_VERSION": "v2",
             "DEEPSEEK_API_KEY": "sk-test-not-a-real-key",
             "SIE_MODEL_NAME": "deepseek-chat",
             "SIE_MODEL_BASE_URL": "https://api.deepseek.com",

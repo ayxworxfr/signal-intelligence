@@ -13,17 +13,17 @@ from ..repositories import rules as rules_repo
 from ..repositories import signals as signals_repo
 
 
-def template_path(settings: Any) -> Path:
+def template_path(settings: Any, prompt_version: str | None = None) -> Path:
     prompts_dir = Path(getattr(settings, "prompts_dir", "prompts"))
-    version = getattr(settings, "prompt_version", "v1")
+    version = prompt_version or getattr(settings, "prompt_version", "v2")
     candidate = prompts_dir / f"analysis_{version}.txt"
     if candidate.exists():
         return candidate
     return prompts_dir / "analysis_v1.txt"
 
 
-def load_template(settings: Any) -> str:
-    path = template_path(settings)
+def load_template(settings: Any, prompt_version: str | None = None) -> str:
+    path = template_path(settings, prompt_version=prompt_version)
     if not path.exists():
         raise ConfigError(f"prompt template not found: {path}")
     return path.read_text(encoding="utf-8")
@@ -99,8 +99,9 @@ def build_prompt(
     task_type: str,
     settings: Any,
     previous_analysis: str | None = None,
+    prompt_version: str | None = None,
 ) -> str:
-    template = load_template(settings)
+    template = load_template(settings, prompt_version=prompt_version)
     payload = build_bundle_payload(conn, bundle)
     if previous_analysis is None and task_type == "incremental":
         previous_analysis = previous_verified_output(conn, bundle)
@@ -118,6 +119,7 @@ def build_messages(
     task_type: str,
     settings: Any,
     previous_analysis: str | None = None,
+    prompt_version: str | None = None,
 ) -> list[dict[str, str]]:
     prompt = build_prompt(
         conn,
@@ -125,6 +127,7 @@ def build_messages(
         task_type=task_type,
         settings=settings,
         previous_analysis=previous_analysis,
+        prompt_version=prompt_version,
     )
     return [
         {

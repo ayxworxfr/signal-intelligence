@@ -331,6 +331,7 @@ def run_analysis_queue(
                         bundle,
                         task_type=str(job["task_type"]),
                         settings=settings,
+                        prompt_version=str(job["prompt_version"]),
                     )
                 except Exception as exc:
                     jobs_repo.fail_job(

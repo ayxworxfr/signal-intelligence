@@ -26,6 +26,7 @@ def test_load_settings_defaults(tmp_path, monkeypatch):
     assert settings.allow_test_data is False
     assert settings.display_tz == "Asia/Shanghai"
     assert settings.model_name == "deepseek-chat"
+    assert settings.prompt_version == "v2"
     assert settings.max_output_tokens == 3000
     assert settings.max_jobs_per_build == 120
     assert settings.daily_call_limit == 45
