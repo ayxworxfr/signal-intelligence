@@ -131,21 +131,6 @@
   config:
     url: https://www.saastr.com/feed/
 
-- source_key: nichepursuits_rss
-  display_name: Niche Pursuits
-  kind: feed
-  route: content
-  enabled: true
-  schedule: {kind: interval, minutes: 720}
-  quota_limit: 30
-  quota_window_sec: 3600
-  terms_url: https://www.nichepursuits.com
-  allows_automation: true
-  allows_llm: true
-  verified_at: "2026-12-29"
-  config:
-    url: https://www.nichepursuits.com/feed/
-
 - source_key: lenny_rss
   display_name: Lenny's Newsletter
   kind: feed
@@ -176,18 +161,47 @@
   config:
     url: https://www.woshipm.com/feed
 
-- source_key: huxiu_rss
-  display_name: 虎嗅
+- source_key: latent_space_rss
+  display_name: Latent Space
   kind: feed
   route: content
   enabled: true
-  schedule: {kind: interval, minutes: 480}
-  quota_limit: 40
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 30
   quota_window_sec: 3600
-  terms_url: https://www.huxiu.com
+  terms_url: https://www.latent.space
   allows_automation: true
   allows_llm: true
-  verified_at: "2026-12-29"
+  verified_at: "2026-12-31"
   config:
-    url: https://www.huxiu.com/rss/0.xml
-    content_daily_job_limit: 6
+    url: https://www.latent.space/feed
+
+- source_key: simon_willison_rss
+  display_name: Simon Willison
+  kind: feed
+  route: content
+  enabled: true
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://simonwillison.net
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-31"
+  config:
+    url: https://simonwillison.net/atom/everything/
+
+- source_key: pragmatic_engineer_rss
+  display_name: The Pragmatic Engineer
+  kind: feed
+  route: content
+  enabled: true
+  schedule: {kind: interval, minutes: 360}
+  quota_limit: 30
+  quota_window_sec: 3600
+  terms_url: https://blog.pragmaticengineer.com
+  allows_automation: true
+  allows_llm: true
+  verified_at: "2026-12-31"
+  config:
+    url: https://blog.pragmaticengineer.com/rss/

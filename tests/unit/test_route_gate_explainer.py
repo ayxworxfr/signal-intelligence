@@ -160,14 +160,28 @@ def test_source_route_validation_and_config_yaml_routes(conn, clock):
         make_source(conn, clock, key="bad_route_src", kind="feed", route="news")
 
     entries = yaml.safe_load((ROOT / "config" / "sources.yaml").read_text(encoding="utf-8"))
-    assert len(entries) == 11
+    assert len(entries) == 12
     for entry in entries:
         assert entry["route"] in {"demand", "content"}, entry["source_key"]
     routes = {entry["source_key"]: entry["route"] for entry in entries}
     for key in ("hn", "stackexchange", "appstore_cn", "jd_csv", "github"):
         assert routes[key] == "demand"
-    for key in ("kr36_rss", "saastr_rss", "nichepursuits_rss", "lenny_rss", "woshipm_rss", "huxiu_rss"):
+    for key in (
+        "kr36_rss",
+        "saastr_rss",
+        "lenny_rss",
+        "woshipm_rss",
+        "latent_space_rss",
+        "simon_willison_rss",
+        "pragmatic_engineer_rss",
+    ):
         assert routes[key] == "content"
+    assert "nichepursuits_rss" not in routes
+    assert "huxiu_rss" not in routes
+    for key in ("latent_space_rss", "simon_willison_rss", "pragmatic_engineer_rss"):
+        entry = next(item for item in entries if item["source_key"] == key)
+        assert entry["schedule"] == {"kind": "interval", "minutes": 360}
+        assert entry["enabled"] is True
     saastr = next(entry for entry in entries if entry["source_key"] == "saastr_rss")
     assert saastr["enabled"] is False
 
